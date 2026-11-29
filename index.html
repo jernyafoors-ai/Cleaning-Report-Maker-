@@ -34,7 +34,7 @@ main{padding:calc(66px + env(safe-area-inset-top,0px)) 12px 40px}
 h2{font-size:16px;margin:0 0 10px}
 h3{font-size:14px;margin:14px 0 6px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:12px}
-.note{color:var(--mut);font-size:13px;margin:4px 0 10px}
+.note{color:var(--mut);font-size:13px;margin:4px 0 10px;-webkit-user-select:text;user-select:text}
 label{display:block;font-size:12.5px;color:var(--mut);margin-bottom:10px}
 input[type=text],input[type=password],input[type=date],input[type=url],select{width:100%;padding:9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);margin-top:3px}
 input[type=checkbox]{width:auto}
@@ -139,7 +139,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 
 <section class="view" id="v-login">
   <div class="card">
-    <h2>Deep Cleaning Report System</h2>
+    <h2 id="lt">Deep Cleaning Report System</h2>
     <h3>Admin / Developer</h3>
     <label>Email<input type="text" id="em" inputmode="email" autocomplete="username" autocapitalize="none" placeholder="name@example.com"></label>
     <label>Password<input type="password" id="pw" autocomplete="current-password" placeholder="Password"></label>
@@ -148,12 +148,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
     <label>School code<input type="text" id="tlc" autocapitalize="characters" placeholder="e.g. K7M2QXPA"></label>
     <button class="go alt" id="tlb">Open my school</button>
   </div>
-  <details class="card" id="conn"><summary>Connection setup (sirf admin, ek baar)</summary>
-    <p class="note">Ye 4 cheezein yahan daalo. Team leader ko “Share link” se ye apne aap mil jaati hain.</p>
+  <details class="card" id="conn" style="display:none"><summary>Connection setup (sirf developer)</summary>
     <label>Firebase Database URL<input type="url" id="c_fb" placeholder="https://xxxx-default-rtdb.firebaseio.com"></label>
     <label>Firebase Web API key<input type="text" id="c_ak" placeholder="AIza..."></label>
-    <label>Apps Script Web App URL<input type="url" id="c_sc" placeholder="https://script.google.com/macros/s/.../exec"></label>
-    <label>Script key (secret)<input type="text" id="c_key" placeholder="same key as in Code.gs"></label>
     <button class="go" id="c_save">Save</button>
   </details>
 </section>
@@ -225,7 +222,11 @@ const THANKS={url:"data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAA+gAAAJsCAMAAAB
 let ROLE=null,S=null,acts=[],active=null,cur="login",lastSig="";
 let ISDEV=false,PERM={},AID=null;
 const LS={get:k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set:(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}},del:k=>{try{localStorage.removeItem(k)}catch(e){}}};
-let CFG=LS.get("cfg")||{fb:"",ak:"",sc:"",key:""};
+/* Permanent Firebase connection (public values). Developer account > Connection & Account me "Permanent code copy karo" dabao aur yahan paste karo. */
+const DEFAULT_CFG={fb:"",ak:""};
+let CFG={fb:"",ak:"",sc:"",key:"",...(LS.get("cfg")||{})};
+if(DEFAULT_CFG.fb)CFG.fb=DEFAULT_CFG.fb;if(DEFAULT_CFG.ak)CFG.ak=DEFAULT_CFG.ak;
+const loginOk=()=>!!(CFG.fb&&CFG.ak);
 const cfgOk=()=>!!(CFG.fb&&CFG.ak&&CFG.sc&&CFG.key);
 function arm(btn,run,label){btn.onclick=e=>{e.stopPropagation();if(btn.dataset.arm){clearTimeout(btn._t);delete btn.dataset.arm;btn.textContent=btn._l;run();return}btn._l=btn.textContent;btn.dataset.arm=1;btn.textContent=label||"Tap again";btn._t=setTimeout(()=>{delete btn.dataset.arm;btn.textContent=btn._l},3000)}}
 const lim=(n=>{let a=0;const q=[];const nx=()=>{if(a<n&&q.length){a++;const [f,res,rej]=q.shift();f().then(res,rej).finally(()=>{a--;nx()})}};return f=>new Promise((res,rej)=>{q.push([f,res,rej]);nx()})})(3);
@@ -722,22 +723,23 @@ function applyRole(r){
 }
 function signOutLocal(){AUTH=null;LS.del("auth");LS.del("sess");LS.del("role")}
 function renderLogin(){
-  $("#c_fb").value=CFG.fb||"";$("#c_ak").value=CFG.ak||"";$("#c_sc").value=CFG.sc||"";$("#c_key").value=CFG.key||"";
-  $("#conn").open=!cfgOk();
+  $("#c_fb").value=CFG.fb||"";$("#c_ak").value=CFG.ak||"";
 }
-$("#c_save").onclick=()=>{CFG={...CFG,fb:$("#c_fb").value.trim(),ak:$("#c_ak").value.trim(),sc:$("#c_sc").value.trim(),key:$("#c_key").value.trim()};LS.set("cfg",CFG);toast("Save ho gaya ✓");renderLogin()};
+$("#c_save").onclick=()=>{CFG={...CFG,fb:$("#c_fb").value.trim(),ak:$("#c_ak").value.trim()};LS.set("cfg",CFG);toast("Save ho gaya ✓ Ab login karo.");$("#conn").style.display="none"};
+let _lt=0,_ltt;$("#lt").onclick=()=>{_lt++;clearTimeout(_ltt);_ltt=setTimeout(()=>_lt=0,3000);if(_lt>=5){_lt=0;const c=$("#conn");c.style.display="";c.open=true}};
+async function syncConn(){try{const c=await dbGetR("config/script");if(c&&c.sc&&c.key&&(c.sc!==CFG.sc||c.key!==CFG.key)){CFG={...CFG,sc:c.sc,key:c.key};LS.set("cfg",CFG)}}catch(e){}}
 $("#adm").onclick=async()=>{
-  if(!cfgOk())return toast("Pehle Connection setup bharo.");
+  if(!loginOk())return toast("Connection set nahi hai. Developer se baat karo.");
   const em=$("#em").value.trim(),pw=$("#pw").value;if(!em||!pw)return toast("Email aur password likho.");
   try{
     setAuth(await authCall("signInWithPassword",{email:em,password:pw,returnSecureToken:true}));
     const r=await loadRole();
     if(!r||r.r==="tl"){signOutLocal();return toast("Is account ko admin ka access nahi mila. Developer se baat karo.",6000)}
-    LS.set("role",r);applyRole(r);$("#pw").value="";await afterAdmin();
+    LS.set("role",r);applyRole(r);$("#pw").value="";await syncConn();await afterAdmin();
   }catch(e){ROLE=null;toast(e.message)}
 };
 $("#fp").onclick=async()=>{
-  if(!cfgOk())return toast("Pehle Connection setup bharo.");
+  if(!loginOk())return toast("Connection set nahi hai. Developer se baat karo.");
   const em=$("#em").value.trim();if(!em)return toast("Pehle apna email upar likho.");
   try{await authCall("sendOobCode",{requestType:"PASSWORD_RESET",email:em});toast("Password reset ka email bhej diya ✓ (spam bhi dekh lo).",6000)}catch(e){toast(e.message)}
 };
@@ -755,12 +757,12 @@ async function ensureTL(){
 }
 async function tlLogin(code){
   code=(code||$("#tlc").value).trim().toUpperCase();if(!code)return toast("School code likho.");
-  if(!cfgOk())return toast("Pehle Connection setup bharo (ya admin se link lo).");
+  if(!loginOk())return toast("Connection set nahi hai. Developer se baat karo.");
   try{
     setAuth(await authCall("signInWithPassword",{email:tlEmail(code),password:tlPass(code),returnSecureToken:true}));
     const r=await loadRole();
     if(!r||r.r!=="tl"||!r.sid){signOutLocal();return toast("Ye code ab chalu nahi hai.")}
-    LS.set("role",r);ROLE="tl";await openSchool(r.sid);go("photos");pump();
+    LS.set("role",r);ROLE="tl";await syncConn();await openSchool(r.sid);go("photos");pump();
   }catch(e){ROLE=null;signOutLocal();toast(/Email ya password galat/.test(e.message)?"Code galat hai.":e.message)}
 }
 $("#tlb").onclick=()=>tlLogin();
@@ -929,6 +931,11 @@ async function getOrCreateUser(email,pw){
     catch(e2){throw new Error("Is email ka account pehle se hai. Wahi password do jo us account ka hai, ya Firebase console se wo account hata do.")}
   }
 }
+async function copyTxt(t,okMsg){
+  try{await navigator.clipboard.writeText(t);toast(okMsg||"Copy ho gaya ✓");return true}catch(e){}
+  try{const ta=document.createElement("textarea");ta.value=t;ta.setAttribute("readonly","");ta.style.cssText="position:fixed;top:0;left:0;opacity:0;font-size:16px";document.body.appendChild(ta);ta.focus();ta.select();ta.setSelectionRange(0,ta.value.length);const ok=document.execCommand("copy");ta.remove();if(ok){toast(okMsg||"Copy ho gaya ✓");return true}}catch(e){}
+  prompt("Ye copy karo:",t);return false;
+}
 const cfgLink=()=>location.origin+location.pathname+"#cfg="+btoa(JSON.stringify({f:CFG.fb,a:CFG.ak,s:CFG.sc,k:CFG.key,i:CFG.idt,t:CFG.tok}));
 async function renderSys(){
   const v=$("#v-sys");v.innerHTML="";
@@ -937,11 +944,12 @@ async function renderSys(){
     const save=el("button",{className:"go",type:"button",textContent:"Save & test"});
     save.onclick=async()=>{CFG={...CFG,fb:fbI.value.trim(),ak:akI.value.trim(),sc:scI.value.trim(),key:kI.value.trim()};LS.set("cfg",CFG);res.textContent="Testing…";let t="";
       try{await token();await dbGetR("roles/"+AUTH.uid);t+="✅ Firebase login + database OK\n"}catch(e){t+="❌ Firebase: "+e.message+"\n"}
+      if(CFG.sc&&CFG.key){try{await dbPutR("config/script",{sc:CFG.sc,key:CFG.key});t+="✅ Connection sab devices ke liye permanent save ho gaya\n"}catch(e){t+="❌ Permanent save nahi hua (Firebase rules me config/script add karo): "+e.message+"\n"}}
       try{await scGet({action:"ping"});t+="✅ Google Drive script OK"}catch(e){t+="❌ Script: "+e.message}
       res.style.whiteSpace="pre-line";res.textContent=t;if(t.indexOf("❌")<0)pump()};
     const tu=el("button",{className:"ghost",type:"button",textContent:"Test Drive upload"});
     tu.onclick=async()=>{res.style.whiteSpace="pre-line";res.textContent="Upload test chal raha hai…";try{const r=await sc({action:"upload",sid:"test",school:"TEST",name:"test.jpg",data:"AAAA"});await sc({action:"delete",id:r.id});res.textContent="✅ Google Drive upload + delete OK"}catch(e){res.textContent="❌ "+e.message}};
-    v.append(el("div",{className:"card"},el("h2",{textContent:"Connection (sirf Developer)"}),el("label",{},"Firebase Database URL",fbI),el("label",{},"Firebase Web API key",akI),el("label",{},"Apps Script Web App URL",scI),el("label",{},"Script key",kI),el("div",{className:"rowb"},save,tu),res,el("p",{className:"note",textContent:lastErr?"Last upload error: "+lastErr:""})));
+    v.append(el("div",{className:"card"},el("h2",{textContent:"Connection (sirf Developer)"}),el("label",{},"Firebase Database URL",fbI),el("label",{},"Firebase Web API key",akI),el("label",{},"Apps Script Web App URL",scI),el("label",{},"Script key",kI),el("div",{className:"rowb"},save,tu),el("button",{className:"ghost",type:"button",textContent:"Permanent code copy karo",onclick:()=>copyTxt('const DEFAULT_CFG={fb:"'+CFG.fb+'",ak:"'+CFG.ak+'"};',"Copy ho gaya ✓ index.html me DEFAULT_CFG wali line ki jagah paste karo")}),res,el("p",{className:"note",textContent:lastErr?"Last upload error: "+lastErr:""})));
   }
   const np=el("input",{type:"password",placeholder:"Naya password (kam se kam 6 akshar)",autocomplete:"new-password"}),sp=el("button",{className:"go",type:"button",textContent:"Password badlo"});
   sp.onclick=async()=>{
@@ -975,7 +983,7 @@ async function renderAdmins(){
     el("label",{},"Naam",nm),el("label",{},"Email",em),el("label",{},"Password",pw),
     el("label",{className:"chk"},cl,"Logos badal sakta hai"),el("label",{className:"chk"},cd,"School delete kar sakta hai"),add));
   const inv=el("button",{className:"go alt",type:"button",textContent:"Admin link copy karo"});
-  inv.onclick=async()=>{const l=cfgLink();try{await navigator.clipboard.writeText(l);toast("Link copy ho gaya ✓ Password alag se batao.")}catch(e){prompt("Link copy karo:",l)}};
+  inv.onclick=()=>copyTxt(cfgLink(),"Link copy ho gaya ✓ Password alag se batao.");
   v.append(el("div",{className:"card"},el("h2",{textContent:"Admin link"}),el("p",{className:"note",textContent:"Ye link naye admin ke device par connection set kar deta hai. Phir wo apne email aur password se login karega. Password link me nahi hota."}),inv));
   const ents=Object.entries(R).filter(([_,x])=>x&&x.r==="admin").sort((a,b)=>(a[1].name||"").localeCompare(b[1].name||""));
   if(!ents.length)v.append(el("p",{className:"note",textContent:"Abhi koi extra admin nahi hai."}));
@@ -984,10 +992,13 @@ async function renderAdmins(){
     c1.onchange=()=>dbPatchR("roles/"+id,{logos:c1.checked}).catch(()=>toast("Save nahi hua"));c2.onchange=()=>dbPatchR("roles/"+id,{del:c2.checked}).catch(()=>toast("Save nahi hua"));
     const rb=el("button",{className:"ghost",type:"button",textContent:"Password reset email bhejo"}),db=el("button",{className:"ghost bad",type:"button",textContent:"Admin hatao"});
     rb.onclick=async()=>{try{await authCall("sendOobCode",{requestType:"PASSWORD_RESET",email:x.email});toast("Reset email bhej diya ✓")}catch(e){toast(e.message)}};
+    const ce=el("button",{className:"ghost",type:"button",textContent:"Email copy karo"}),ci=el("button",{className:"go alt",type:"button",textContent:"Invite copy karo"});
+    ce.onclick=()=>copyTxt(x.email||"","Email copy ho gaya ✓");
+    ci.onclick=()=>copyTxt("Naam: "+(x.name||"")+"\nEmail: "+(x.email||"")+"\nLink: "+cfgLink()+"\n(Password alag se batana)","Invite copy ho gaya ✓");
     arm(db,async()=>{try{await dbDelR("roles/"+id);toast("Admin ka access hata diya.");renderAdmins()}catch(e){toast("Nahi hata: "+e.message)}},"Pakka? Tap again");
     v.append(el("div",{className:"card"},el("h2",{textContent:x.name||"Admin"}),el("p",{className:"note",textContent:x.email||""}),
       el("label",{className:"chk"},c1,"Logos badal sakta hai"),el("label",{className:"chk"},c2,"School delete kar sakta hai"),
-      el("div",{className:"rowb"},rb,db)));
+      el("div",{className:"rowb"},ce,ci),el("div",{className:"rowb",style:"margin-top:8px"},rb,db)));
   });
 }
 
@@ -1069,11 +1080,11 @@ addEventListener("resize",()=>renderBnav());
   if(mj){try{const j=JSON.parse(atob(mj[1]));CFG={...CFG,fb:j.f,ak:j.a||CFG.ak,sc:j.s,key:j.k,...(j.i?{idt:j.i}:{}),...(j.t?{tok:j.t}:{})};LS.set("cfg",CFG);history.replaceState(null,"",location.pathname+location.search);signOutLocal();await tlLogin(j.c);if(ROLE)return}catch(e){}}
   const mc=location.hash.match(/^#cfg=(.+)$/);
   if(mc){try{const j=JSON.parse(atob(mc[1]));CFG={...CFG,fb:j.f,ak:j.a||CFG.ak,sc:j.s,key:j.k,...(j.i?{idt:j.i}:{}),...(j.t?{tok:j.t}:{})};LS.set("cfg",CFG);signOutLocal();history.replaceState(null,"",location.pathname+location.search);setTimeout(()=>toast("Connection save ho gaya ✓ Ab apne email aur password se login karo.",6000),400)}catch(e){}}
-  if(AUTH&&cfgOk()){
+  if(AUTH&&loginOk()){
     try{
       let r;
       try{r=await loadRole();LS.set("role",r)}catch(e){if(/^Permission|Session khatam/.test(e.message))throw e;r=LS.get("role")}
-      if(!r)throw new Error("no role");
+      if(!r)throw new Error("no role");await syncConn();
       if(r.r==="tl"){ROLE="tl";await openSchool(r.sid);go("photos");pump();return}
       applyRole(r);await afterAdmin();return;
     }catch(e){ROLE=null;S=null;if(/^Permission|Session khatam|no role/.test(e.message))signOutLocal()}
