@@ -20,6 +20,8 @@ button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 #sync{flex:none;font-size:12.5px;color:var(--mut);white-space:nowrap;background:transparent;border:0;padding:8px 4px;cursor:pointer}
 .drawer{position:fixed;top:0;bottom:0;left:0;width:280px;max-width:84vw;background:var(--card);border-right:1px solid var(--line);z-index:30;transform:translateX(-100%);transition:transform .2s;padding:calc(12px + env(safe-area-inset-top,0px)) 10px calc(20px + env(safe-area-inset-bottom,0px));overflow:auto}
 .drawer.open{transform:none}
+[dir=rtl] .drawer{left:auto;right:0;border-right:0;border-left:1px solid var(--line);transform:translateX(100%)}[dir=rtl] .drawer.open{transform:none}[dir=rtl] .pg{direction:ltr}
+@media (min-width:1000px){[dir=rtl] .drawer{transform:none}[dir=rtl] .top{left:0;right:280px;padding-left:12px;padding-right:20px}[dir=rtl] main{margin-left:0;margin-right:280px}[dir=rtl] body.out .top{right:0}[dir=rtl] body.out main{margin-right:0}}
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:25;display:none}
 .scrim.show{display:block}
 .brand{font-weight:800;font-size:16px;padding:8px 12px 4px;color:var(--acc)}
@@ -133,7 +135,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 </style>
 </head>
 <body class="out">
-<header class="top"><button class="ham" id="ham" aria-label="Menu">☰</button><div class="tbt" id="tbt">Deep Cleaning Reports</div><button id="sync" type="button" aria-label="Sync status"></button></header>
+<header class="top"><button class="ham" id="ham" aria-label="Menu">☰</button><div class="tbt" id="tbt">Deep Cleaning Reports</div><select id="lang" aria-label="Language" style="flex:none;width:auto;margin:0;padding:5px 6px;font-size:12.5px"></select><button id="sync" type="button" aria-label="Sync status"></button></header>
 <aside class="drawer" id="drawer"></aside><div class="scrim" id="scrim"></div>
 <main><div class="wrap">
 
@@ -1071,6 +1073,155 @@ $("#bnav").onclick=async e=>{
   go(v);
 };
 addEventListener("resize",()=>renderBnav());
+
+/* ================= languages (EN / AR / NE / HI / ML) ================= */
+const LANGS={en:"English",ar:"العربية",ne:"नेपाली",hi:"हिन्दी",ml:"മലയാളം"},LI={en:0,ar:1,ne:2,hi:3,ml:4};
+let LANG=LS.get("lang");if(!LANGS[LANG])LANG="en";
+/* key = original text in the app ; value = [English, Arabic, Nepali, Hindi, Malayalam] */
+const I18N={
+"Deep Cleaning Report System":["Deep Cleaning Report System","نظام تقارير التنظيف العميق","डीप क्लिनिङ रिपोर्ट प्रणाली","डीप क्लीनिंग रिपोर्ट सिस्टम","ഡീപ് ക്ലീനിംഗ് റിപ്പോർട്ട് സിസ്റ്റം"],
+"Deep Cleaning Reports":["Deep Cleaning Reports","تقارير التنظيف العميق","डीप क्लिनिङ रिपोर्टहरू","डीप क्लीनिंग रिपोर्ट","ഡീപ് ക്ലീനിംഗ് റിപ്പോർട്ടുകൾ"],
+"Admin / Developer":["Admin / Developer","المشرف / المطوّر","एडमिन / डेभलपर","एडमिन / डेवलपर","അഡ്മിൻ / ഡെവലപ്പർ"],
+"Email":["Email","البريد الإلكتروني","इमेल","ईमेल","ഇമെയിൽ"],
+"Password":["Password","كلمة المرور","पासवर्ड","पासवर्ड","പാസ്‌വേഡ്"],
+"Admin login":["Admin login","دخول المشرف","एडमिन लगइन","एडमिन लॉगिन","അഡ്മിൻ ലോഗിൻ"],
+"Password bhool gaye?":["Forgot password?","نسيت كلمة المرور؟","पासवर्ड बिर्सनुभयो?","पासवर्ड भूल गए?","പാസ്‌വേഡ് മറന്നോ?"],
+"Team Leader":["Team Leader","قائد الفريق","टोली नेता","टीम लीडर","ടീം ലീഡർ"],
+"School code":["School code","رمز المدرسة","विद्यालय कोड","स्कूल कोड","സ്കൂൾ കോഡ്"],
+"Open my school":["Open my school","افتح مدرستي","मेरो विद्यालय खोल्नुहोस्","मेरा स्कूल खोलें","എന്റെ സ്കൂൾ തുറക്കുക"],
+"Connection setup (sirf developer)":["Connection setup (developer only)","إعداد الاتصال (للمطوّر فقط)","कनेक्सन सेटअप (डेभलपर मात्र)","कनेक्शन सेटअप (सिर्फ़ डेवलपर)","കണക്ഷൻ സെറ്റപ്പ് (ഡെവലപ്പർ മാത്രം)"],
+"Save":["Save","حفظ","सुरक्षित गर्नुहोस्","सेव करें","സേവ് ചെയ്യുക"],
+"Login":["Login","تسجيل الدخول","लगइन","लॉगिन","ലോഗിൻ"],
+"All schools":["All schools","كل المدارس","सबै विद्यालय","सभी स्कूल","എല്ലാ സ്കൂളുകളും"],
+"New school":["New school","مدرسة جديدة","नयाँ विद्यालय","नया स्कूल","പുതിയ സ്കൂൾ"],
+"+ New school":["+ New school","+ مدرسة جديدة","+ नयाँ विद्यालय","+ नया स्कूल","+ പുതിയ സ്കൂൾ"],
+"Photos":["Photos","الصور","फोटोहरू","फ़ोटो","ഫോട്ടോകൾ"],
+"Report preview":["Report preview","معاينة التقرير","रिपोर्ट पूर्वावलोकन","रिपोर्ट प्रीव्यू","റിപ്പോർട്ട് പ്രിവ്യൂ"],
+"School setup":["School setup","إعداد المدرسة","विद्यालय सेटअप","स्कूल सेटअप","സ്കൂൾ സെറ്റപ്പ്"],
+"Logos":["Logos","الشعارات","लोगोहरू","लोगो","ലോഗോകൾ"],
+"Admins":["Admins","المشرفون","एडमिनहरू","एडमिन","അഡ്മിനുകൾ"],
+"Connection & Account":["Connection & Account","الاتصال والحساب","कनेक्सन र खाता","कनेक्शन और अकाउंट","കണക്ഷനും അക്കൗണ്ടും"],
+"My account":["My account","حسابي","मेरो खाता","मेरा अकाउंट","എന്റെ അക്കൗണ്ട്"],
+"My school":["My school","مدرستي","मेरो विद्यालय","मेरा स्कूल","എന്റെ സ്കൂൾ"],
+"Schools":["Schools","المدارس","विद्यालयहरू","स्कूल","സ്കൂളുകൾ"],
+"System":["System","النظام","प्रणाली","सिस्टम","സിസ്റ്റം"],
+"Sync now":["Sync now","مزامنة الآن","अहिले सिंक गर्नुहोस्","अभी सिंक करें","ഇപ്പോൾ സിങ്ക് ചെയ്യുക"],
+"Logout":["Logout","تسجيل الخروج","लगआउट","लॉगआउट","ലോഗൗട്ട്"],
+"Create school":["Create school","إنشاء مدرسة","विद्यालय बनाउनुहोस्","स्कूल बनाएँ","സ്കൂൾ സൃഷ്ടിക്കുക"],
+"School name":["School name","اسم المدرسة","विद्यालयको नाम","स्कूल का नाम","സ്കൂളിന്റെ പേര്"],
+"School details":["School details","تفاصيل المدرسة","विद्यालय विवरण","स्कूल विवरण","സ്കൂൾ വിവരങ്ങൾ"],
+"Search school…":["Search school…","ابحث عن مدرسة…","विद्यालय खोज्नुहोस्…","स्कूल खोजें…","സ്കൂൾ തിരയുക…"],
+"Copy settings from another school":["Copy settings from another school","نسخ الإعدادات من مدرسة أخرى","अर्को विद्यालयबाट सेटिङ कपी गर्नुहोस्","दूसरे स्कूल से सेटिंग कॉपी करें","മറ്റൊരു സ്കൂളിൽ നിന്ന് ക്രമീകരണം പകർത്തുക"],
+"Activities (is school me jo hain unpe tick rakho)":["Activities (tick the ones for this school)","الأنشطة (حدّد ما ينطبق على هذه المدرسة)","गतिविधिहरू (यो विद्यालयका लागि टिक लगाउनुहोस्)","गतिविधियाँ (इस स्कूल की गतिविधियों पर टिक करें)","പ്രവർത്തനങ്ങൾ (ഈ സ്കൂളിനുള്ളവ ടിക്ക് ചെയ്യുക)"],
+"Activities (is school ke liye)":["Activities (for this school)","الأنشطة (لهذه المدرسة)","गतिविधिहरू (यो विद्यालयका लागि)","गतिविधियाँ (इस स्कूल के लिए)","പ്രവർത്തനങ്ങൾ (ഈ സ്കൂളിന്)"],
+"+ Add":["+ Add","+ إضافة","+ थप्नुहोस्","+ जोड़ें","+ ചേർക്കുക"],
+"Nayi activity ka naam":["New activity name","اسم نشاط جديد","नयाँ गतिविधिको नाम","नई गतिविधि का नाम","പുതിയ പ്രവർത്തനത്തിന്റെ പേര്"],
+"Jaldi add karo:":["Quick add:","إضافة سريعة:","छिटो थप्नुहोस्:","जल्दी जोड़ें:","വേഗം ചേർക്കുക:"],
+"Report logos":["Report logos","شعارات التقرير","रिपोर्ट लोगो","रिपोर्ट लोगो","റിപ്പോർട്ട് ലോഗോകൾ"],
+"Original logos":["Original logos","الشعارات الأصلية","मूल लोगो","मूल लोगो","യഥാർത്ഥ ലോഗോകൾ"],
+"Left logo badlo":["Change left logo","تغيير الشعار الأيسر","बायाँ लोगो बदल्नुहोस्","बायाँ लोगो बदलें","ഇടത് ലോഗോ മാറ്റുക"],
+"Right logo badlo":["Change right logo","تغيير الشعار الأيمن","दायाँ लोगो बदल्नुहोस्","दायाँ लोगो बदलें","വലത് ലോഗോ മാറ്റുക"],
+"Ye logos sab schools ki reports me aate hain.":["These logos appear in every school's reports.","تظهر هذه الشعارات في تقارير جميع المدارس.","यी लोगो सबै विद्यालयका रिपोर्टमा देखिन्छन्।","ये लोगो सभी स्कूलों की रिपोर्ट में आते हैं।","ഈ ലോഗോകൾ എല്ലാ സ്കൂളുകളുടെയും റിപ്പോർട്ടുകളിൽ വരും."],
+"Naya admin banao":["Create new admin","إنشاء مشرف جديد","नयाँ एडमिन बनाउनुहोस्","नया एडमिन बनाएँ","പുതിയ അഡ്മിൻ ഉണ്ടാക്കുക"],
+"+ Admin banao":["+ Create admin","+ إنشاء مشرف","+ एडमिन बनाउनुहोस्","+ एडमिन बनाएँ","+ അഡ്മിൻ ഉണ്ടാക്കുക"],
+"Naam":["Name","الاسم","नाम","नाम","പേര്"],
+"Admin ka email":["Admin's email","بريد المشرف","एडमिनको इमेल","एडमिन का ईमेल","അഡ്മിന്റെ ഇമെയിൽ"],
+"Password (kam se kam 6 akshar)":["Password (at least 6 characters)","كلمة المرور (6 أحرف على الأقل)","पासवर्ड (कम्तिमा ६ अक्षर)","पासवर्ड (कम से कम 6 अक्षर)","പാസ്‌വേഡ് (കുറഞ്ഞത് 6 അക്ഷരം)"],
+"Naya password (kam se kam 6 akshar)":["New password (at least 6 characters)","كلمة مرور جديدة (6 أحرف على الأقل)","नयाँ पासवर्ड (कम्तिमा ६ अक्षर)","नया पासवर्ड (कम से कम 6 अक्षर)","പുതിയ പാസ്‌വേഡ് (കുറഞ്ഞത് 6 അക്ഷരം)"],
+"Naya password":["New password","كلمة مرور جديدة","नयाँ पासवर्ड","नया पासवर्ड","പുതിയ പാസ്‌വേഡ്"],
+"Admin link":["Admin link","رابط المشرف","एडमिन लिङ्क","एडमिन लिंक","അഡ്മിൻ ലിങ്ക്"],
+"Admin link copy karo":["Copy admin link","نسخ رابط المشرف","एडमिन लिङ्क कपी गर्नुहोस्","एडमिन लिंक कॉपी करें","അഡ്മിൻ ലിങ്ക് കോപ്പി ചെയ്യുക"],
+"Email copy karo":["Copy email","نسخ البريد","इमेल कपी गर्नुहोस्","ईमेल कॉपी करें","ഇമെയിൽ കോപ്പി ചെയ്യുക"],
+"Invite copy karo":["Copy invite","نسخ الدعوة","निमन्त्रणा कपी गर्नुहोस्","इन्वाइट कॉपी करें","ഇൻവൈറ്റ് കോപ്പി ചെയ്യുക"],
+"Password reset email bhejo":["Send password reset email","إرسال بريد إعادة تعيين كلمة المرور","पासवर्ड रिसेट इमेल पठाउनुहोस्","पासवर्ड रीसेट ईमेल भेजें","പാസ്‌വേഡ് റീസെറ്റ് ഇമെയിൽ അയയ്ക്കുക"],
+"Admin hatao":["Remove admin","إزالة المشرف","एडमिन हटाउनुहोस्","एडमिन हटाएँ","അഡ്മിനെ നീക്കം ചെയ്യുക"],
+"Logos badal sakta hai":["Can change logos","يمكنه تغيير الشعارات","लोगो बदल्न सक्छ","लोगो बदल सकता है","ലോഗോ മാറ്റാം"],
+"School delete kar sakta hai":["Can delete schools","يمكنه حذف المدارس","विद्यालय मेटाउन सक्छ","स्कूल डिलीट कर सकता है","സ്കൂൾ ഡിലീറ്റ് ചെയ്യാം"],
+"Abhi koi extra admin nahi hai.":["No extra admins yet.","لا يوجد مشرفون إضافيون بعد.","अहिलेसम्म कुनै अतिरिक्त एडमिन छैन।","अभी कोई अतिरिक्त एडमिन नहीं है।","അധിക അഡ്മിനുകൾ ഇല്ല."],
+"Team leader access":["Team leader access","وصول قائد الفريق","टोली नेता पहुँच","टीम लीडर एक्सेस","ടീം ലീഡർ ആക്സസ്"],
+"Copy team leader link":["Copy team leader link","نسخ رابط قائد الفريق","टोली नेता लिङ्क कपी गर्नुहोस्","टीम लीडर लिंक कॉपी करें","ടീം ലീഡർ ലിങ്ക് കോപ്പി ചെയ്യുക"],
+"New code":["New code","رمز جديد","नयाँ कोड","नया कोड","പുതിയ കോഡ്"],
+"Danger zone":["Danger zone","منطقة الخطر","खतरा क्षेत्र","खतरे का क्षेत्र","അപകട മേഖല"],
+"Delete this school":["Delete this school","حذف هذه المدرسة","यो विद्यालय मेटाउनुहोस्","यह स्कूल डिलीट करें","ഈ സ്കൂൾ ഡിലീറ്റ് ചെയ്യുക"],
+"Password badlo":["Change password","تغيير كلمة المرور","पासवर्ड बदल्नुहोस्","पासवर्ड बदलें","പാസ്‌വേഡ് മാറ്റുക"],
+"Developer account":["Developer account","حساب المطوّر","डेभलपर खाता","डेवलपर अकाउंट","ഡെവലപ്പർ അക്കൗണ്ട്"],
+"Mera account":["My account","حسابي","मेरो खाता","मेरा अकाउंट","എന്റെ അക്കൗണ്ട്"],
+"Connection (sirf Developer)":["Connection (Developer only)","الاتصال (للمطوّر فقط)","कनेक्सन (डेभलपर मात्र)","कनेक्शन (सिर्फ़ डेवलपर)","കണക്ഷൻ (ഡെവലപ്പർ മാത്രം)"],
+"Save & test":["Save & test","حفظ واختبار","सुरक्षित गरी जाँच्नुहोस्","सेव करें और टेस्ट करें","സേവ് ചെയ്ത് ടെസ്റ്റ് ചെയ്യുക"],
+"Email aur password likho.":["Enter email and password.","أدخل البريد وكلمة المرور.","इमेल र पासवर्ड लेख्नुहोस्।","ईमेल और पासवर्ड लिखें।","ഇമെയിലും പാസ്‌വേഡും നൽകുക."],
+"School code likho.":["Enter the school code.","أدخل رمز المدرسة.","विद्यालय कोड लेख्नुहोस्।","स्कूल कोड लिखें।","സ്കൂൾ കോഡ് നൽകുക."],
+"Connection set nahi hai. Developer se baat karo.":["Connection is not set up. Contact the developer.","الاتصال غير مُعدّ. تواصل مع المطوّر.","कनेक्सन सेट गरिएको छैन। डेभलपरसँग सम्पर्क गर्नुहोस्।","कनेक्शन सेट नहीं है। डेवलपर से बात करें।","കണക്ഷൻ സജ്ജമാക്കിയിട്ടില്ല. ഡെവലപ്പറെ ബന്ധപ്പെടുക."],
+"Is account ko admin ka access nahi mila. Developer se baat karo.":["This account has no admin access. Contact the developer.","هذا الحساب ليس لديه صلاحية المشرف. تواصل مع المطوّر.","यो खातालाई एडमिन पहुँच छैन। डेभलपरसँग सम्पर्क गर्नुहोस्।","इस अकाउंट को एडमिन एक्सेस नहीं मिला। डेवलपर से बात करें।","ഈ അക്കൗണ്ടിന് അഡ്മിൻ ആക്സസ് ഇല്ല. ഡെവലപ്പറെ ബന്ധപ്പെടുക."],
+"Aapka access band kar diya gaya hai.":["Your access has been disabled.","تم إيقاف وصولك.","तपाईंको पहुँच बन्द गरिएको छ।","आपका एक्सेस बंद कर दिया गया है।","നിങ്ങളുടെ ആക്സസ് നിർത്തിയിരിക്കുന്നു."],
+"Ye code ab chalu nahi hai.":["This code is no longer active.","هذا الرمز لم يعد صالحًا.","यो कोड अब सक्रिय छैन।","यह कोड अब चालू नहीं है।","ഈ കോഡ് ഇനി സജീവമല്ല."],
+"Code galat hai.":["Wrong code.","الرمز غير صحيح.","कोड गलत छ।","कोड गलत है।","കോഡ് തെറ്റാണ്."],
+"Email ya password galat hai. Ye email is Firebase project me nahi mila ya password match nahi hua. [":["Wrong email or password. [","البريد أو كلمة المرور غير صحيحة. [","इमेल वा पासवर्ड गलत छ। [","ईमेल या पासवर्ड गलत है। [","ഇമെയിലോ പാസ്‌വേഡോ തെറ്റാണ്. ["],
+"Bahut koshish ho gayi. Thodi der baad try karo.":["Too many attempts. Try again later.","محاولات كثيرة. حاول لاحقًا.","धेरै प्रयास भयो। केही बेरपछि फेरि प्रयास गर्नुहोस्।","बहुत कोशिशें हो गईं। थोड़ी देर बाद कोशिश करें।","ഒരുപാട് ശ്രമങ്ങൾ. കുറച്ചു കഴിഞ്ഞ് വീണ്ടും ശ്രമിക്കുക."],
+"Password kam se kam 6 akshar ka ho.":["Password must be at least 6 characters.","يجب ألا تقل كلمة المرور عن 6 أحرف.","पासवर्ड कम्तिमा ६ अक्षरको हुनुपर्छ।","पासवर्ड कम से कम 6 अक्षर का हो।","പാസ്‌വേഡ് കുറഞ്ഞത് 6 അക്ഷരം വേണം."],
+"Pehle apna email upar likho.":["Enter your email above first.","أدخل بريدك الإلكتروني أعلاه أولاً.","पहिले माथि आफ्नो इमेल लेख्नुहोस्।","पहले ऊपर अपना ईमेल लिखें।","ആദ്യം മുകളിൽ ഇമെയിൽ നൽകുക."],
+"Password reset ka email bhej diya ✓ (spam bhi dekh lo).":["Password reset email sent ✓ (check spam too).","تم إرسال بريد إعادة التعيين ✓ (تحقق من الرسائل غير المرغوبة).","पासवर्ड रिसेट इमेल पठाइयो ✓ (स्प्याम पनि हेर्नुहोस्)।","पासवर्ड रीसेट ईमेल भेज दिया ✓ (स्पैम भी देखें)।","പാസ്‌വേഡ് റീസെറ്റ് ഇമെയിൽ അയച്ചു ✓ (സ്പാം കൂടി നോക്കുക)."],
+"Reset email bhej diya ✓":["Reset email sent ✓","تم إرسال بريد إعادة التعيين ✓","रिसेट इमेल पठाइयो ✓","रीसेट ईमेल भेज दिया ✓","റീസെറ്റ് ഇമെയിൽ അയച്ചു ✓"],
+"Password badal gaya ✓":["Password changed ✓","تم تغيير كلمة المرور ✓","पासवर्ड परिवर्तन भयो ✓","पासवर्ड बदल गया ✓","പാസ്‌വേഡ് മാറ്റി ✓"],
+"Save ho gaya ✓ Ab login karo.":["Saved ✓ Now log in.","تم الحفظ ✓ سجّل الدخول الآن.","सुरक्षित भयो ✓ अब लगइन गर्नुहोस्।","सेव हो गया ✓ अब लॉगिन करें।","സേവ് ചെയ്തു ✓ ഇനി ലോഗിൻ ചെയ്യുക."],
+"Sync ho gaya ✓":["Synced ✓","تمت المزامنة ✓","सिंक भयो ✓","सिंक हो गया ✓","സിങ്ക് ചെയ്തു ✓"],
+"Report ready ✓":["Report ready ✓","التقرير جاهز ✓","रिपोर्ट तयार ✓","रिपोर्ट तैयार ✓","റിപ്പോർട്ട് തയ്യാർ ✓"],
+"School ban gaya ✓ Ab team leader ko link share karo.":["School created ✓ Now share the link with the team leader.","تم إنشاء المدرسة ✓ شارك الرابط مع قائد الفريق.","विद्यालय बन्यो ✓ अब टोली नेतालाई लिङ्क पठाउनुहोस्।","स्कूल बन गया ✓ अब टीम लीडर को लिंक भेजें।","സ്കൂൾ ഉണ്ടാക്കി ✓ ഇനി ടീം ലീഡർക്ക് ലിങ്ക് പങ്കിടുക."],
+"School ka naam likho.":["Enter the school name.","أدخل اسم المدرسة.","विद्यालयको नाम लेख्नुहोस्।","स्कूल का नाम लिखें।","സ്കൂളിന്റെ പേര് നൽകുക."],
+"School delete ho gaya.":["School deleted.","تم حذف المدرسة.","विद्यालय मेटाइयो।","स्कूल डिलीट हो गया।","സ്കൂൾ ഡിലീറ്റ് ചെയ്തു."],
+"Link copy ho gaya — WhatsApp par bhej do ✓":["Link copied — send it on WhatsApp ✓","تم نسخ الرابط — أرسله عبر واتساب ✓","लिङ्क कपी भयो — WhatsApp मा पठाउनुहोस् ✓","लिंक कॉपी हो गया — WhatsApp पर भेज दें ✓","ലിങ്ക് കോപ്പി ചെയ്തു — WhatsApp-ൽ അയയ്ക്കുക ✓"],
+"Link copy ho gaya ✓ Password alag se batao.":["Link copied ✓ Share the password separately.","تم نسخ الرابط ✓ أرسل كلمة المرور بشكل منفصل.","लिङ्क कपी भयो ✓ पासवर्ड छुट्टै भन्नुहोस्।","लिंक कॉपी हो गया ✓ पासवर्ड अलग से बताएँ।","ലിങ്ക് കോപ്പി ചെയ്തു ✓ പാസ്‌വേഡ് വേറെ പറയുക."],
+"Email copy ho gaya ✓":["Email copied ✓","تم نسخ البريد ✓","इमेल कपी भयो ✓","ईमेल कॉपी हो गया ✓","ഇമെയിൽ കോപ്പി ചെയ്തു ✓"],
+"Invite copy ho gaya ✓":["Invite copied ✓","تم نسخ الدعوة ✓","निमन्त्रणा कपी भयो ✓","इन्वाइट कॉपी हो गया ✓","ഇൻവൈറ്റ് കോപ്പി ചെയ്തു ✓"],
+"Copy ho gaya ✓":["Copied ✓","تم النسخ ✓","कपी भयो ✓","कॉपी हो गया ✓","കോപ്പി ചെയ്തു ✓"],
+"Admin ban gaya ✓ Ab unhe link aur password do.":["Admin created ✓ Now give them the link and password.","تم إنشاء المشرف ✓ أعطه الرابط وكلمة المرور.","एडमिन बन्यो ✓ अब उनलाई लिङ्क र पासवर्ड दिनुहोस्।","एडमिन बन गया ✓ अब उन्हें लिंक और पासवर्ड दें।","അഡ്മിൻ ആയി ✓ ഇനി ലിങ്കും പാസ്‌വേഡും നൽകുക."],
+"Admin ka access hata diya.":["Admin access removed.","تمت إزالة صلاحية المشرف.","एडमिनको पहुँच हटाइयो।","एडमिन का एक्सेस हटा दिया।","അഡ്മിൻ ആക്സസ് നീക്കി."],
+"Naam aur email likho.":["Enter name and email.","أدخل الاسم والبريد.","नाम र इमेल लेख्नुहोस्।","नाम और ईमेल लिखें।","പേരും ഇമെയിലും നൽകുക."],
+"Offline: pichli saved list dikh rahi hai.":["Offline: showing the last saved list.","غير متصل: تُعرض آخر قائمة محفوظة.","अफलाइन: पछिल्लो सेभ गरिएको सूची देखिँदै छ।","ऑफ़लाइन: पिछली सेव की हुई सूची दिख रही है।","ഓഫ്‌ലൈൻ: അവസാനം സേവ് ചെയ്ത ലിസ്റ്റ് കാണിക്കുന്നു."],
+"Is school me abhi koi activity nahi hai.":["This school has no activities yet.","لا توجد أنشطة في هذه المدرسة بعد.","यो विद्यालयमा अहिलेसम्म कुनै गतिविधि छैन।","इस स्कूल में अभी कोई गतिविधि नहीं है।","ഈ സ്കൂളിൽ ഇതുവരെ പ്രവർത്തനങ്ങൾ ഇല്ല."],
+"Photo load nahi hui":["Photo failed to load","تعذّر تحميل الصورة","फोटो लोड भएन","फ़ोटो लोड नहीं हुई","ഫോട്ടോ ലോഡ് ആയില്ല"],
+"Sirf photo (JPG / PNG) add ho sakti hai.":["Only photos (JPG / PNG) can be added.","يمكن إضافة الصور فقط (JPG / PNG).","फोटो (JPG / PNG) मात्र थप्न सकिन्छ।","सिर्फ़ फ़ोटो (JPG / PNG) जोड़ी जा सकती है।","ഫോട്ടോ (JPG / PNG) മാത്രമേ ചേർക്കാനാകൂ."],
+"Is box me 3 photos poori ho gayi hain (limit 3).":["This box already has 3 photos (limit 3).","هذا المربع يحتوي على 3 صور بالفعل (الحد 3).","यो बाकसमा ३ फोटो पुगिसक्यो (सीमा ३)।","इस बॉक्स में 3 फ़ोटो पूरी हो गई हैं (सीमा 3)।","ഈ ബോക്സിൽ 3 ഫോട്ടോ ആയി (പരിധി 3)."],
+"Pehle kisi Before / During / After box par tap karo.":["First tap a Before / During / After box.","اضغط أولاً على مربع قبل / أثناء / بعد.","पहिले Before / During / After बाकसमा ट्याप गर्नुहोस्।","पहले किसी Before / During / After बॉक्स पर टैप करें।","ആദ്യം Before / During / After ബോക്സിൽ ടാപ്പ് ചെയ്യുക."],
+"Pehle Schools tab se koi school chuno.":["First pick a school from the Schools tab.","اختر مدرسة من تبويب المدارس أولاً.","पहिले Schools ट्याबबाट विद्यालय छान्नुहोस्।","पहले Schools टैब से कोई स्कूल चुनें।","ആദ്യം Schools ടാബിൽ നിന്ന് സ്കൂൾ തിരഞ്ഞെടുക്കുക."],
+"Naya code ban gaya. Purana code band.":["New code created. The old code is disabled.","تم إنشاء رمز جديد. الرمز القديم متوقف.","नयाँ कोड बन्यो। पुरानो कोड बन्द भयो।","नया कोड बन गया। पुराना कोड बंद।","പുതിയ കോഡ് ഉണ്ടാക്കി. പഴയ കോഡ് നിർത്തി."],
+"Logo badal gaya ✓":["Logo changed ✓","تم تغيير الشعار ✓","लोगो परिवर्तन भयो ✓","लोगो बदल गया ✓","ലോഗോ മാറ്റി ✓"],
+"Original logos wapas aa gaye.":["Original logos restored.","تمت استعادة الشعارات الأصلية.","मूल लोगो फर्कियो।","मूल लोगो वापस आ गए।","യഥാർത്ഥ ലോഗോകൾ തിരിച്ചെത്തി."],
+"Save nahi hua":["Not saved","لم يتم الحفظ","सुरक्षित भएन","सेव नहीं हुआ","സേവ് ആയില്ല"],
+"Save nahi hua: ":["Not saved: ","لم يتم الحفظ: ","सुरक्षित भएन: ","सेव नहीं हुआ: ","സേവ് ആയില്ല: "],
+"Report nahi ban payi: ":["Report failed: ","فشل إنشاء التقرير: ","रिपोर्ट बनेन: ","रिपोर्ट नहीं बनी: ","റിപ്പോർട്ട് ഉണ്ടായില്ല: "],
+"Delete nahi hua: ":["Not deleted: ","لم يتم الحذف: ","मेटिएन: ","डिलीट नहीं हुआ: ","ഡിലീറ്റ് ആയില്ല: "],
+"Login: ":["Login: ","الحساب: ","लगइन: ","लॉगिन: ","ലോഗിൻ: "]
+};
+const I18P=Object.keys(I18N).filter(k=>/[ \[]$/.test(k)).sort((a,b)=>b.length-a.length);
+function tr(s){
+  const m=s.match(/^(\s*)([\s\S]*?)(\s*)$/),pre=m[1],t=m[2],post=m[3];if(!t)return s;
+  const g=k=>I18N[k][LI[LANG]];
+  if(I18N[t])return pre+g(t)+post;
+  const sy=t.match(/^([^\p{L}\p{N}]+)([\s\S]+)$/u);
+  if(sy&&I18N[sy[2]])return pre+sy[1]+g(sy[2])+post;
+  if(t.includes(" — "))return pre+t.split(" — ").map(tr).join(" — ")+post;
+  for(const k of I18P){const kk=k.trimEnd();if(t.startsWith(kk))return pre+g(k).trimEnd()+t.slice(kk.length)+post}
+  return s;
+}
+const OBO={childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:["placeholder"]};
+function trNode(n){
+  if(n.nodeType===3){
+    const p=n.parentNode;if(!p||/^(SCRIPT|STYLE|TEXTAREA)$/.test(p.nodeName))return;
+    const cur=n.nodeValue,o=(n._t!==undefined&&cur===n._t)?n._o:cur;n._o=o;const v=tr(o);n._t=v;if(v!==cur)n.nodeValue=v;
+  }else if(n.nodeType===1){
+    if(/^(SCRIPT|STYLE)$/.test(n.nodeName))return;
+    if(n.hasAttribute("placeholder")){const cur=n.getAttribute("placeholder"),o=(n._pt!==undefined&&cur===n._pt)?n._po:cur;n._po=o;const v=tr(o);n._pt=v;if(v!==cur)n.setAttribute("placeholder",v)}
+    n.childNodes.forEach(trNode);
+  }
+}
+const i18nObs=new MutationObserver(recs=>{i18nObs.disconnect();try{recs.forEach(r=>{if(r.type==="childList")r.addedNodes.forEach(trNode);else trNode(r.target)})}finally{i18nObs.observe(document.body,OBO)}});
+function setLang(l){
+  LANG=LANGS[l]?l:"en";LS.set("lang",LANG);
+  const h=document.documentElement;h.lang=LANG;h.dir=LANG==="ar"?"rtl":"ltr";
+  i18nObs.disconnect();trNode(document.body);i18nObs.observe(document.body,OBO);
+  $("#lang").value=LANG;
+}
+(()=>{const ls=$("#lang");Object.entries(LANGS).forEach(([k,v])=>ls.append(el("option",{value:k,textContent:v})));ls.onchange=()=>setLang(ls.value);setLang(LANG)})();
 
 /* ================= boot ================= */
 (async function boot(){
