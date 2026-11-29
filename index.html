@@ -700,7 +700,7 @@ const IDT=()=>CFG.idt||"https://identitytoolkit.googleapis.com/v1";
 const TOKU=()=>CFG.tok||"https://securetoken.googleapis.com/v1";
 function authMsg(m){
   m=String(m||"");
-  if(/EMAIL_NOT_FOUND|INVALID_PASSWORD|INVALID_LOGIN_CREDENTIALS/.test(m))return "Email ya password galat hai.";
+  if(/EMAIL_NOT_FOUND|INVALID_PASSWORD|INVALID_LOGIN_CREDENTIALS/.test(m))return "Email ya password galat hai. Ye email is Firebase project me nahi mila ya password match nahi hua. ["+(m.match(/EMAIL_NOT_FOUND|INVALID_PASSWORD|INVALID_LOGIN_CREDENTIALS/)[0])+"]";
   if(/TOO_MANY_ATTEMPTS/.test(m))return "Bahut koshish ho gayi. Thodi der baad try karo.";
   if(/EMAIL_EXISTS/.test(m))return "Is email ka account pehle se hai.";
   if(/WEAK_PASSWORD/.test(m))return "Password kam se kam 6 akshar ka ho.";
