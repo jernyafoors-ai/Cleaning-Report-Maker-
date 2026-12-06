@@ -150,13 +150,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 .lbb{display:flex;gap:8px;justify-content:center;padding:8px 10px calc(10px + env(safe-area-inset-bottom,0px))}
 .tools{position:sticky;top:calc(54px + env(safe-area-inset-top,0px));z-index:5;background:var(--bg);padding:8px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .tools select{width:auto;margin:0}
-#cg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;align-items:flex-end;justify-content:center}#cg.on{display:flex}
-.cgbox{background:var(--card);color:var(--ink);width:100%;max-width:760px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px 14px 24px}
-.cgh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}.cgh b{font-size:16px}.cgh button{border:0;background:transparent;color:var(--ink);font-size:22px;cursor:pointer}
-.cgru{padding-left:20px;margin:6px 0 12px;font-size:14px;line-height:1.55}
 .cgc{border:1px solid var(--line);border-radius:12px;padding:10px;margin:10px 0}.cgt{font-weight:700;margin-bottom:8px}.cgt span{font-weight:400;font-size:12.5px;color:var(--mut)}
 .cgfs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.cgfs figure{margin:0}.cgfs figure>div{border:2px solid;border-radius:8px;overflow:hidden}.cgfs svg{display:block;width:100%;height:auto}.cgfs figcaption{font-size:11px;font-weight:700;margin-top:3px;text-align:center}
 .cgc ul{padding-left:18px;margin:8px 0 0;font-size:13.5px;line-height:1.55}
+.gdxh{font-size:15px;margin:16px 0 4px}
 </style>
 </head>
 <body class="out">
@@ -242,7 +239,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
   <div id="gdb"></div>
   <div class="gdf"><label class="chk" style="margin:0;font-size:12.5px"><input type="checkbox" id="gdskip"><span id="gdsk"></span></label><button class="go" id="gdgo" type="button"></button></div>
 </div></div>
-<div id="cg" role="dialog" aria-modal="true"><div class="cgbox"><div class="cgh"><b>🧼 डीप क्लीन फ़ोटो गाइड — Before / During / After कैसे लें</b><button id="cgx" type="button" aria-label="Close">✕</button></div><div id="cgb"></div></div></div>
 <div id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -740,9 +736,9 @@ function renderMenu(){
   if(ROLE==="admin"){
     mh("Schools");mi("🏫  All schools","dash");mi("➕  New school","new");
     if(S){mh(S.name||"School");mi("📷  Photos","photos");mi("👁  Report preview","prev");mi("⚙  School setup","setup")}
-    mh("System");mi("📖  Photo guide",null,()=>{closeMenu();guide(null,null,null)});mi("🧼  सफ़ाई फ़ोटो गाइड",null,()=>{closeMenu();cguide()});if(ISDEV||PERM.logos)mi("🖼  Logos","logos");
+    mh("System");mi("📖  Photo guide",null,()=>{closeMenu();guide(null,null,null)});if(ISDEV||PERM.logos)mi("🖼  Logos","logos");
     if(ISDEV){mi("👥  Admins","admins");mi("🔌  Connection & Account","sys")}else mi("🔑  My account","sys");
-  }else if(ROLE==="tl"){mh(S?S.name:"My school");mi("📷  Photos","photos");mi("📖  Photo guide",null,()=>{closeMenu();guide(null,null,null)});mi("🧼  सफ़ाई फ़ोटो गाइड",null,()=>{closeMenu();cguide()})}
+  }else if(ROLE==="tl"){mh(S?S.name:"My school");mi("📷  Photos","photos");mi("📖  Photo guide",null,()=>{closeMenu();guide(null,null,null)})}
   mh("");mi("↻  Sync now",null,syncNow);mi("⎋  Logout",null,logout);
 }
 
@@ -1070,22 +1066,22 @@ const GT={
  en:{name:"English",title:"How to take Before / During / After photos",
   st:["BEFORE — take it before any cleaning starts, standing at your fixed spot.","DURING — take it while cleaning is going on, from the SAME spot.","AFTER — take it when cleaning is finished, from the SAME spot."],
   same:"Same spot • same angle • same background in all 3 photos",corner:"Example: standing at Corner 4 — take all three photos from here.",
-  rules:["Pick ONE spot (for example Corner 4). Stand on the same spot for Before, During and After.","Same angle, same height, same distance. Do not zoom in only on the dirt.","The background must look the same in all 3 photos: same walls, paint, door, window and things in the room.","Photo 1 of Before, During and After = the same spot. Photo 2 = another spot. Photo 3 = another spot.","Hold the phone steady, good light, no finger on the lens, not blurry. Upload each photo in the correct box."],
+  rules:["Pick ONE spot (for example Corner 4). Stand on the same spot for Before, During and After.","Wide areas: same angle, height and distance. Small spots (window gap, mark): zoom in on the dirt — and take After at the same zoom.","The background must look the same in all 3 photos: same walls, paint, door, window and things in the room.","Photo 1 of Before, During and After = the same spot. Photo 2 = another spot. Photo 3 = another spot.","Hold the phone steady, good light, no finger on the lens, not blurry. Upload each photo in the correct box."],
   cam:"Open camera",gal:"Open gallery",ok:"Got it",skip:"Don't show for 1 hour"},
  hi:{name:"हिन्दी",title:"Before / During / After फ़ोटो कैसे लें",
   st:["BEFORE — सफ़ाई शुरू होने से पहले, अपनी तय जगह पर खड़े होकर।","DURING — सफ़ाई के दौरान, उसी जगह से।","AFTER — सफ़ाई पूरी होने के बाद, उसी जगह से।"],
   same:"तीनों फ़ोटो में वही जगह • वही एंगल • वही पीछे का नज़ारा",corner:"उदाहरण: कोना 4 पर खड़े हैं — तीनों फ़ोटो यहीं से लो।",
-  rules:["एक जगह चुनो (जैसे कोना 4)। Before, During और After तीनों फ़ोटो उसी जगह पर खड़े होकर लो।","एंगल, ऊँचाई और दूरी वही रखो। सिर्फ़ गंदगी पर ज़ूम मत करो।","तीनों फ़ोटो में पीछे का नज़ारा एक जैसा दिखे: वही दीवारें, रंग, दरवाज़ा, खिड़की और सामान।","Before, During, After की फ़ोटो नंबर 1 एक ही जगह की हो। फ़ोटो नंबर 2 दूसरी जगह की, नंबर 3 तीसरी जगह की।","फ़ोन सीधा और स्थिर रखो, रोशनी अच्छी हो, उंगली लेंस पर न हो, फ़ोटो धुंधली न हो। हर फ़ोटो सही बॉक्स में डालो।"],
+  rules:["एक जगह चुनो (जैसे कोना 4)। Before, During और After तीनों फ़ोटो उसी जगह पर खड़े होकर लो।","बड़ी जगह में एंगल, ऊँचाई और दूरी वही रखो। छोटी जगह (खिड़की का गैप, मार्क) में गंदगी पर ज़ूम करो — After भी उसी ज़ूम में लो।","तीनों फ़ोटो में पीछे का नज़ारा एक जैसा दिखे: वही दीवारें, रंग, दरवाज़ा, खिड़की और सामान।","Before, During, After की फ़ोटो नंबर 1 एक ही जगह की हो। फ़ोटो नंबर 2 दूसरी जगह की, नंबर 3 तीसरी जगह की।","फ़ोन सीधा और स्थिर रखो, रोशनी अच्छी हो, उंगली लेंस पर न हो, फ़ोटो धुंधली न हो। हर फ़ोटो सही बॉक्स में डालो।"],
   cam:"कैमरा खोलो",gal:"गैलरी खोलो",ok:"समझ गया",skip:"1 घंटे तक न दिखाओ"},
  ne:{name:"नेपाली",title:"Before / During / After फोटो कसरी खिच्ने",
   st:["BEFORE — सरसफाइ सुरु हुनुअघि, आफ्नो तोकिएको ठाउँमा उभिएर।","DURING — सरसफाइ चलिरहँदा, उही ठाउँबाट।","AFTER — सरसफाइ सकिएपछि, उही ठाउँबाट।"],
   same:"तीनै फोटोमा उही ठाउँ • उही कोण • उही पछाडिको दृश्य",corner:"उदाहरण: कुना ४ मा उभिएको — तीनै फोटो यहीँबाट खिच्नुहोस्।",
-  rules:["एउटा ठाउँ छान्नुहोस् (जस्तै कुना ४)। Before, During र After तीनै फोटो त्यही ठाउँमा उभिएर खिच्नुहोस्।","कोण, उचाइ र दूरी उही राख्नुहोस्। फोहोरमा मात्र जुम नगर्नुहोस्।","तीनै फोटोमा पछाडिको दृश्य उस्तै देखिनुपर्छ: उही भित्ता, रङ, ढोका, झ्याल र सामान।","Before, During, After को फोटो नम्बर १ एउटै ठाउँको हुनुपर्छ। फोटो नम्बर २ अर्को ठाउँको, नम्बर ३ तेस्रो ठाउँको।","फोन स्थिर र सीधा राख्नुहोस्, उज्यालो राम्रो होस्, औंला लेन्समा नपरोस्, फोटो धमिलो नहोस्। प्रत्येक फोटो सही बक्समा हाल्नुहोस्।"],
+  rules:["एउटा ठाउँ छान्नुहोस् (जस्तै कुना ४)। Before, During र After तीनै फोटो त्यही ठाउँमा उभिएर खिच्नुहोस्।","ठूलो ठाउँमा कोण, उचाइ र दूरी उही राख्नुहोस्। सानो ठाउँ (झ्यालको खाल्डो, निशान) मा फोहोरमा जुम गर्नुहोस् — After पनि उही जुममा खिच्नुहोस्।","तीनै फोटोमा पछाडिको दृश्य उस्तै देखिनुपर्छ: उही भित्ता, रङ, ढोका, झ्याल र सामान।","Before, During, After को फोटो नम्बर १ एउटै ठाउँको हुनुपर्छ। फोटो नम्बर २ अर्को ठाउँको, नम्बर ३ तेस्रो ठाउँको।","फोन स्थिर र सीधा राख्नुहोस्, उज्यालो राम्रो होस्, औंला लेन्समा नपरोस्, फोटो धमिलो नहोस्। प्रत्येक फोटो सही बक्समा हाल्नुहोस्।"],
   cam:"क्यामेरा खोल्नुहोस्",gal:"ग्यालरी खोल्नुहोस्",ok:"बुझें",skip:"१ घण्टा नदेखाउनुहोस्"},
  ar:{name:"العربية",title:"كيف تلتقط صور قبل / أثناء / بعد",
   st:["قبل (BEFORE) — قبل بدء التنظيف، من مكانك المحدد.","أثناء (DURING) — أثناء التنظيف، من نفس المكان.","بعد (AFTER) — بعد الانتهاء من التنظيف، من نفس المكان."],
   same:"الصور الثلاث: نفس المكان • نفس الزاوية • نفس الخلفية",corner:"مثال: الوقوف عند الزاوية 4 — التقط الصور الثلاث من هنا.",
-  rules:["اختر مكانًا واحدًا (مثلًا الزاوية 4). قف في المكان نفسه لالتقاط صور قبل وأثناء وبعد.","حافظ على الزاوية والارتفاع والمسافة نفسها. لا تقرّب الصورة على الأوساخ فقط.","يجب أن تبدو الخلفية متطابقة في الصور الثلاث: الجدران والطلاء والباب والنافذة والأغراض نفسها.","الصورة رقم 1 في قبل وأثناء وبعد من المكان نفسه. الصورة رقم 2 من مكان آخر، والصورة رقم 3 من مكان ثالث.","أمسك الهاتف بثبات، وتأكد من الإضاءة الجيدة، وأن الأصابع لا تغطي العدسة، وأن الصورة غير مشوشة. ارفع كل صورة في الصندوق الصحيح."],
+  rules:["اختر مكانًا واحدًا (مثلًا الزاوية 4). قف في المكان نفسه لالتقاط صور قبل وأثناء وبعد.","في المساحات الكبيرة حافظ على الزاوية والارتفاع والمسافة نفسها. في البقع الصغيرة (فتحة النافذة، علامة) قرّب على الأوساخ والتقط صورة بعد بالتقريب نفسه.","يجب أن تبدو الخلفية متطابقة في الصور الثلاث: الجدران والطلاء والباب والنافذة والأغراض نفسها.","الصورة رقم 1 في قبل وأثناء وبعد من المكان نفسه. الصورة رقم 2 من مكان آخر، والصورة رقم 3 من مكان ثالث.","أمسك الهاتف بثبات، وتأكد من الإضاءة الجيدة، وأن الأصابع لا تغطي العدسة، وأن الصورة غير مشوشة. ارفع كل صورة في الصندوق الصحيح."],
   cam:"افتح الكاميرا",gal:"افتح المعرض",ok:"فهمت",skip:"لا تُظهر لمدة ساعة"}
 };
 function scene(k){
@@ -1105,26 +1101,6 @@ function cornerSvg(){
 }
 let GLANG=LS.get("glang")||((navigator.language||"en").slice(0,2)),GD={s:null,kind:null,go:null};
 if(!GT[GLANG])GLANG="en";
-function guideRender(){
-  const L=GT[GLANG],i=GD.s;
-  $("#gdt").textContent=L.title;
-  $("#gdl").innerHTML=Object.keys(GT).map(k=>'<button type="button" data-l="'+k+'" aria-pressed="'+(k===GLANG)+'">'+GT[k].name+'</button>').join("");
-  let h="";
-  if(i!=null)h+='<div class="gdst" style="background:'+GC["bda"[i]]+'">'+L.st[i]+'</div>';
-  h+='<div class="gdsc">'+["b","d","a"].map((k,j)=>'<figure'+(i===j?' class="cur"':'')+'><div style="border-color:'+GC[k]+'">'+scene(k)+'</div><figcaption style="color:'+GC[k]+'">'+STG[j]+'</figcaption></figure>').join("")+'</div><p class="gdsm">'+L.same+'</p>';
-  h+='<div class="gdco">'+cornerSvg()+'<p>'+L.corner+'</p></div><ol class="gdru">'+L.rules.map(r=>'<li>'+r+'</li>').join("")+'</ol>';
-  $("#gdb").innerHTML=h;$("#gdb").dir=GLANG==="ar"?"rtl":"ltr";
-  $("#gdgo").textContent=GD.kind==="cam"?L.cam:GD.kind==="gal"?L.gal:L.ok;$("#gdsk").textContent=L.skip;
-  $("#gdskip").parentElement.style.display=GD.kind?"flex":"none";
-}
-function guide(s,kind,go){
-  if(kind&&(LS.get("gskip")||0)>Date.now()){go&&go();return}
-  GD={s,kind,go};$("#gdskip").checked=false;guideRender();$("#gd").classList.add("on");
-}
-$("#gdl").onclick=e=>{const b=e.target.closest("button");if(!b)return;GLANG=b.dataset.l;LS.set("glang",GLANG);guideRender()};
-$("#gdx").onclick=()=>$("#gd").classList.remove("on");
-$("#gdgo").onclick=()=>{const g=GD.go;if($("#gdskip").checked)LS.set("gskip",Date.now()+3600000);$("#gd").classList.remove("on");g&&g()};
-/* ================= safai photo guide (Hindi) ================= */
 const CGBG={
  win:'<rect width="120" height="90" fill="#cfd8dc"/><rect x="14" y="10" width="92" height="58" fill="#bfe3ff" stroke="#5f6f80" stroke-width="3"/><path d="M60 10v58" stroke="#5f6f80" stroke-width="3"/><rect x="10" y="68" width="100" height="7" fill="#9aa5ad"/>',
  wall:'<rect width="120" height="90" fill="#f3e9c6"/><rect y="72" width="120" height="18" fill="#cfd8dc"/><rect x="88" y="14" width="22" height="58" fill="#8d6e63"/>',
@@ -1148,28 +1124,45 @@ function cgS(surf,st,zoom,ppl){
   return '<svg viewBox="0 0 120 90">'+g+'</svg>';
 }
 const CGC={b:"#a85a0a",d:"#1d6fb8",a:"#1f8a4c"};
-const CGX=[
- {t:"🪟 खिड़की (विंडो) — गैप / पट्टी में धूल",s:"win",n:"2 लोग",
-  f:[["b",1,[],"BEFORE · ज़ूम","गैप की गंदगी पर फ़ोन ज़ूम करके फ़ोटो लो — “देखो, ये गंदा है”।"],["d",0,["pad","cloth"],"DURING · दूर से","2 लोग: एक बाहर से शीशा साफ़ करे, एक गैप साफ़ करे। दोनों काम करते हुए दूर से फ़ोटो लो।"],["a",1,[],"AFTER · ज़ूम","उसी गैप पर, उसी ज़ूम में फ़ोटो लो जहाँ Before लिया था।"]]},
- {t:"🧱 दीवार — दाग / मार्क",s:"wall",n:"3–4 लोग",
-  f:[["b",1,[],"BEFORE · ज़ूम","मार्क पर ज़ूम करके फ़ोटो लो। ज़रूरत हो तो फ़ोन तिरछा करके कैसे भी गंदगी साफ़ दिखाओ।"],["d",0,["pad","pad","cloth"],"DURING · दूर से","2 लोग स्करिंग पैड से पानी के साथ दाग रगड़ें, 1 आदमी कपड़े से पोंछता जाए (3 लोग)। दूर से फ़ोटो लो।"],["a",1,[],"AFTER · ज़ूम","उसी मार्क वाली जगह पर ज़ूम करके फ़ोटो लो।"]]},
- {t:"⬜ फ़र्श — कोने का मार्क हटाना",s:"floor",n:"3–4 लोग",
-  f:[["b",1,[],"BEFORE · ज़ूम","कोने के मार्क पर ज़ूम करके फ़ोटो लो — “ये मार्क है”।"],["d",0,["pad","pad","cloth","pad"],"DURING · दूर से","उसी पूरे एरिया में 3–4 लोग मार्क हटाने का काम करें। सबको दिखाते हुए दूर से फ़ोटो लो।"],["a",1,[],"AFTER · ज़ूम","उसी जगह पर ज़ूम करके फ़ोटो लो जहाँ मार्क था।"]]},
- {t:"🧹 फ़र्श पर मशीन — क्लासरूम / बड़ा एरिया",s:"floor",n:"2–4 लोग",
-  f:[["b",0,[],"BEFORE · दूर से","पूरे एरिया की दूर से फ़ोटो — टिश्यू, दाग वगैरह दूर से दिखने चाहिए।"],["d",0,["mach","mach","cloth"],"DURING · दूर से","2–4 लोग मशीन चलाते हुए — उसी एरिया की फ़ोटो लो।"],["a",0,[],"AFTER · दूर से","उसी जगह पर खड़े होकर, वही एरिया, वही एंगल।"]]},
- {t:"🚰 वॉश बेसिन",s:"basin",n:"3–4 लोग",
-  f:[["b",0,[],"BEFORE · हॉल से","जिस हॉल में बेसिन है, वहीं से दूर से बेसिन की फ़ोटो लो।"],["d",0,["cloth","pad","pad"],"DURING · दूर से","3–4 लोग अलग-अलग काम करें: कोई शीशा साफ़ करे, कोई बेसिन के ऊपर पैड चलाए, कोई अंदर के सफ़ेद बाउल में पैड चलाए।"],["a",0,[],"AFTER · हॉल से","उसी जगह से, वही एंगल — दूर से फ़ोटो लो।"]]}
-];
-const CGR=["हर काम में कम से कम 2 लोग लगाओ — छोटी जगह में 2, बड़ी जगह में 4। एक आदमी से डीप क्लीन नहीं होता।","सब लोग पूरे PPE में काम करें: दस्ताने (ग्लव्स) और मास्क ज़रूर।","ज़ूम वाली फ़ोटो में Before और After एक ही जगह, एक ही ज़ूम की हो।","DURING की फ़ोटो दूर से लो, ताकि लोग और काम साफ़ दिखें।","बड़े एरिया (क्लासरूम) में तीनों फ़ोटो दूर से, एक ही जगह खड़े होकर लो।","टॉयलेट के लिए अलग उदाहरण नहीं है — सब समझते हैं।"];
-function cguide(){
-  let h='<ol class="cgru">'+CGR.map(r=>'<li>'+r+'</li>').join("")+'</ol>';
-  CGX.forEach(x=>{
-    h+='<div class="cgc"><div class="cgt">'+x.t+' <span>'+x.n+'</span></div><div class="cgfs">'+x.f.map((f,i)=>'<figure><div style="border-color:'+CGC["bda"[i]]+'">'+cgS(x.s,f[0],f[1],f[2])+'</div><figcaption style="color:'+CGC["bda"[i]]+'">'+f[3]+'</figcaption></figure>').join("")+'</div><ul>'+x.f.map(f=>'<li><b>'+f[3].split(" ")[0]+':</b> '+f[4]+'</li>').join("")+'</ul></div>';
-  });
-  $("#cgb").innerHTML=h;$("#cg").classList.add("on");
+const EXS=[["win",[["b",1,[]],["d",0,["pad","cloth"]],["a",1,[]]]],["wall",[["b",1,[]],["d",0,["pad","pad","cloth"]],["a",1,[]]]],["floor",[["b",1,[]],["d",0,["pad","pad","cloth","pad"]],["a",1,[]]]],["floor",[["b",0,[]],["d",0,["mach","mach","cloth"]],["a",0,[]]]],["basin",[["b",0,[]],["d",0,["cloth","pad","pad"]],["a",0,[]]]]];
+const GX={
+en:{exh:"Examples by area",zm:"ZOOM",fr:"FAR",
+ r2:["Use at least 2 people on every job — 2 for a small area, 4 for a big area. One person is not enough for a deep clean.","Everyone works in full PPE: gloves and mask.","For zoom photos, Before and After must be the same spot at the same zoom.","Take the DURING photo from a distance so the people and the work are clearly visible.","In a big area (classroom) take all three photos from far, standing at the same place."],
+ ex:[["Window — dirty gap / track","2 people","Zoom in on the dirt in the gap — “look, this is dirty”.","2 people: one cleans the glass from outside, one cleans the gap. Take the photo from far while they work.","Same gap, same zoom as Before."],["Wall — stain / mark","3–4 people","Zoom in on the mark. Tilt the phone if needed so the dirt is clearly visible.","2 people scrub with scouring pads and water, 1 wipes with a cloth (3 people). Photo from far.","Zoom in on the same mark spot."],["Floor — removing a corner mark","3–4 people","Zoom in on the mark in the corner — “this is the mark”.","3–4 people remove marks across the whole area. Photo from far so everyone is visible.","Zoom in on the same spot where the mark was."],["Floor machine — classroom / big area","2–4 people","Photo of the whole area from far — tissues and stains should be visible.","2–4 people running the machine — photo of the same area.","From the same place, same area, same angle."],["Wash basin","3–4 people","From the hall, take a far photo of the basin.","3–4 people on different jobs: one cleans the mirror, one scrubs the basin top, one scrubs the white bowl inside.","Same spot, same angle, from far."]]},
+hi:{exh:"एरिया के हिसाब से उदाहरण",zm:"ज़ूम",fr:"दूर से",
+ r2:["हर काम में कम से कम 2 लोग लगाओ — छोटी जगह में 2, बड़ी जगह में 4। एक आदमी से डीप क्लीन नहीं होता।","सब लोग पूरे PPE में काम करें: दस्ताने (ग्लव्स) और मास्क।","ज़ूम वाली फ़ोटो में Before और After एक ही जगह, एक ही ज़ूम की हो।","DURING की फ़ोटो दूर से लो, ताकि लोग और काम साफ़ दिखें।","बड़े एरिया (क्लासरूम) में तीनों फ़ोटो दूर से, एक ही जगह खड़े होकर लो।"],
+ ex:[["खिड़की — गैप / पट्टी में धूल","2 लोग","गैप की गंदगी पर ज़ूम करके फ़ोटो लो — “देखो, ये गंदा है”।","2 लोग: एक बाहर से शीशा साफ़ करे, एक गैप साफ़ करे। काम करते हुए दूर से फ़ोटो लो।","उसी गैप पर, उसी ज़ूम में फ़ोटो लो जहाँ Before लिया था।"],["दीवार — दाग / मार्क","3–4 लोग","मार्क पर ज़ूम करके फ़ोटो लो। ज़रूरत हो तो फ़ोन तिरछा करके गंदगी साफ़ दिखाओ।","2 लोग स्करिंग पैड से पानी के साथ दाग रगड़ें, 1 आदमी कपड़े से पोंछे (3 लोग)। दूर से फ़ोटो लो।","उसी मार्क वाली जगह पर ज़ूम करके फ़ोटो लो।"],["फ़र्श — कोने का मार्क हटाना","3–4 लोग","कोने के मार्क पर ज़ूम करके फ़ोटो लो — “ये मार्क है”।","पूरे एरिया में 3–4 लोग मार्क हटाएँ। सब दिखें, ऐसे दूर से फ़ोटो लो।","उसी जगह पर ज़ूम करके फ़ोटो लो जहाँ मार्क था।"],["फ़र्श पर मशीन — क्लासरूम / बड़ा एरिया","2–4 लोग","पूरे एरिया की दूर से फ़ोटो — टिश्यू, दाग वगैरह दूर से दिखने चाहिए।","2–4 लोग मशीन चलाते हुए — उसी एरिया की फ़ोटो लो।","उसी जगह पर खड़े होकर, वही एरिया, वही एंगल।"],["वॉश बेसिन","3–4 लोग","हॉल से बेसिन की दूर से फ़ोटो लो।","3–4 लोग अलग-अलग काम करें: कोई शीशा साफ़ करे, कोई बेसिन के ऊपर पैड चलाए, कोई अंदर के सफ़ेद बाउल में।","उसी जगह से, वही एंगल — दूर से।"]]},
+ne:{exh:"क्षेत्र अनुसार उदाहरण",zm:"जुम",fr:"टाढा",
+ r2:["हरेक काममा कम्तीमा २ जना लगाउनुहोस् — सानो ठाउँमा २, ठूलो ठाउँमा ४। एक जनाले डीप क्लिन हुँदैन।","सबै जना पूरा PPE मा काम गर्नुहोस्: पञ्जा र मास्क।","जुम फोटोमा Before र After उही ठाउँ र उही जुमको हुनुपर्छ।","DURING को फोटो टाढाबाट खिच्नुहोस्, ताकि मान्छे र काम स्पष्ट देखियोस्।","ठूलो ठाउँ (कक्षाकोठा) मा तीनै फोटो टाढाबाट, उही ठाउँमा उभिएर खिच्नुहोस्।"],
+ ex:[["झ्याल — खाल्डो / पाटीमा धुलो","२ जना","खाल्डोको फोहोरमा जुम गरेर फोटो खिच्नुहोस् — “हेर्नुहोस्, यो फोहोर छ”।","२ जना: एकजनाले बाहिरबाट सिसा, अर्कोले खाल्डो सफा गर्छ। काम गर्दै गरेको टाढाबाट फोटो खिच्नुहोस्।","उही खाल्डोमा, Before को जस्तै जुममा फोटो खिच्नुहोस्।"],["भित्ता — दाग / निशान","३–४ जना","निशानमा जुम गरेर फोटो खिच्नुहोस्। आवश्यक परे फोन तेर्स्याउनुहोस्।","२ जनाले स्कोरिङ प्याडले पानीसँग दाग रगड्छन्, १ जनाले कपडाले पुछ्छ (३ जना)। टाढाबाट फोटो।","उही निशान भएको ठाउँमा जुम गरेर फोटो खिच्नुहोस्।"],["भुइँ — कुनाको निशान हटाउने","३–४ जना","कुनाको निशानमा जुम गरेर फोटो खिच्नुहोस् — “यो निशान हो”।","पूरै क्षेत्रमा ३–४ जनाले निशान हटाउँछन्। सबै देखिने गरी टाढाबाट फोटो खिच्नुहोस्।","निशान भएको उही ठाउँमा जुम गरेर फोटो खिच्नुहोस्।"],["भुइँमा मेसिन — कक्षाकोठा / ठूलो क्षेत्र","२–४ जना","पूरै क्षेत्रको टाढाबाट फोटो — टिस्यु, दाग देखिनुपर्छ।","२–४ जना मेसिन चलाउँदै — उही क्षेत्रको फोटो खिच्नुहोस्।","उही ठाउँमा उभिएर, उही क्षेत्र, उही कोण।"],["वास बेसिन","३–४ जना","हलबाट बेसिनको टाढाबाट फोटो खिच्नुहोस्।","३–४ जना फरक काममा: कसैले ऐना, कसैले बेसिनको माथि, कसैले भित्रको सेतो बाउलमा प्याड चलाउँछ।","उही ठाउँबाट, उही कोणमा, टाढाबाट।"]]},
+ar:{exh:"أمثلة حسب المنطقة",zm:"تقريب",fr:"بعيد",
+ r2:["استخدم شخصين على الأقل لكل عمل — شخصان للمساحة الصغيرة و4 للكبيرة. شخص واحد لا يكفي للتنظيف العميق.","يعمل الجميع بكامل معدات الحماية: قفازات وكمامة.","في صور التقريب يجب أن تكون صورتا قبل وبعد من المكان نفسه وبالتقريب نفسه.","التقط صورة أثناء (DURING) من بعيد لتظهر الوجوه والعمل بوضوح.","في المساحة الكبيرة (الصف) التقط الصور الثلاث من بعيد ومن المكان نفسه."],
+ ex:[["نافذة — أوساخ في الفتحة / المجرى","شخصان","قرّب على الأوساخ في الفتحة والتقط صورة — «انظر، هذا متسخ».","شخصان: أحدهما ينظف الزجاج من الخارج والآخر ينظف الفتحة. صورة من بعيد أثناء العمل.","الفتحة نفسها وبالتقريب نفسه كما في قبل."],["جدار — بقعة / علامة","3–4 أشخاص","قرّب على العلامة والتقط صورة. أمِل الهاتف عند الحاجة.","شخصان يفركان البقعة بليفة وماء، وثالث يمسح بقطعة قماش. صورة من بعيد.","قرّب على موضع العلامة نفسه."],["أرضية — إزالة علامة في الزاوية","3–4 أشخاص","قرّب على العلامة في الزاوية — «هذه هي العلامة».","3–4 أشخاص يزيلون العلامات في المنطقة كلها. صورة من بعيد يظهر فيها الجميع.","قرّب على الموضع نفسه الذي كانت فيه العلامة."],["آلة تنظيف الأرضية — صف / مساحة كبيرة","2–4 أشخاص","صورة للمنطقة كلها من بعيد — يجب أن تظهر المناديل والبقع.","2–4 أشخاص يشغّلون الآلة — صورة للمنطقة نفسها.","من المكان نفسه، المنطقة نفسها، الزاوية نفسها."],["حوض غسل اليدين","3–4 أشخاص","من القاعة، التقط صورة للحوض من بعيد.","3–4 أشخاص بأعمال مختلفة: مرآة، سطح الحوض، والوعاء الأبيض من الداخل.","من المكان نفسه وبالزاوية نفسها، من بعيد."]]}
+};
+function guideEx(){
+  const X=GX[GLANG];
+  return '<h3 class="gdxh">'+X.exh+'</h3><ol class="gdru">'+X.r2.map(r=>'<li>'+r+'</li>').join("")+'</ol>'+EXS.map((e,k)=>{const d=X.ex[k];
+    return '<div class="cgc"><div class="cgt">'+d[0]+' <span>'+d[1]+'</span></div><div class="cgfs">'+e[1].map((f,j)=>'<figure><div style="border-color:'+CGC["bda"[j]]+'">'+cgS(e[0],f[0],f[1],f[2])+'</div><figcaption style="color:'+CGC["bda"[j]]+'">'+STG[j]+' · '+(f[1]?X.zm:X.fr)+'</figcaption></figure>').join("")+'</div><ul>'+[0,1,2].map(j=>'<li><b>'+STG[j]+':</b> '+d[2+j]+'</li>').join("")+'</ul></div>'}).join("");
 }
-$("#cgx").onclick=()=>$("#cg").classList.remove("on");
-$("#cg").onclick=e=>{if(e.target.id==="cg")$("#cg").classList.remove("on")};
+function guideRender(){
+  const L=GT[GLANG],i=GD.s;
+  $("#gdt").textContent=L.title;
+  $("#gdl").innerHTML=Object.keys(GT).map(k=>'<button type="button" data-l="'+k+'" aria-pressed="'+(k===GLANG)+'">'+GT[k].name+'</button>').join("");
+  let h="";
+  if(i!=null)h+='<div class="gdst" style="background:'+GC["bda"[i]]+'">'+L.st[i]+'</div>';
+  h+='<div class="gdsc">'+["b","d","a"].map((k,j)=>'<figure'+(i===j?' class="cur"':'')+'><div style="border-color:'+GC[k]+'">'+scene(k)+'</div><figcaption style="color:'+GC[k]+'">'+STG[j]+'</figcaption></figure>').join("")+'</div><p class="gdsm">'+L.same+'</p>';
+  h+='<div class="gdco">'+cornerSvg()+'<p>'+L.corner+'</p></div><ol class="gdru">'+L.rules.map(r=>'<li>'+r+'</li>').join("")+'</ol>';
+  h+=guideEx();$("#gdb").innerHTML=h;$("#gdb").dir=GLANG==="ar"?"rtl":"ltr";
+  $("#gdgo").textContent=GD.kind==="cam"?L.cam:GD.kind==="gal"?L.gal:L.ok;$("#gdsk").textContent=L.skip;
+  $("#gdskip").parentElement.style.display=GD.kind?"flex":"none";
+}
+function guide(s,kind,go){
+  if(kind&&(LS.get("gskip")||0)>Date.now()){go&&go();return}
+  GD={s,kind,go};$("#gdskip").checked=false;guideRender();$("#gd").classList.add("on");
+}
+$("#gdl").onclick=e=>{const b=e.target.closest("button");if(!b)return;GLANG=b.dataset.l;LS.set("glang",GLANG);guideRender()};
+$("#gdx").onclick=()=>$("#gd").classList.remove("on");
+$("#gdgo").onclick=()=>{const g=GD.go;if($("#gdskip").checked)LS.set("gskip",Date.now()+3600000);$("#gd").classList.remove("on");g&&g()};
 /* ================= photo rotation ================= */
 async function rotUrl(ph){
   const rot=rotOf(ph);if(!rot)return ph.url;
