@@ -154,7 +154,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 .cgfs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.cgfs figure{margin:0}.cgfs figure>div{border:2px solid;border-radius:8px;overflow:hidden}.cgfs svg{display:block;width:100%;height:auto}.cgfs figcaption{font-size:11px;font-weight:700;margin-top:3px;text-align:center}
 .cgc ul{padding-left:18px;margin:8px 0 0;font-size:13.5px;line-height:1.55}
 .gdxh{font-size:15px;margin:16px 0 4px}
-.cgno{aspect-ratio:4/3;display:grid;place-items:center;color:var(--mut)}.cgx{font-size:13.5px;line-height:1.55;margin:8px 0 0}.exs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.exs img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;border:2px solid;background:var(--line);display:block}
+.cgno{aspect-ratio:4/3;display:grid;place-items:center;color:var(--mut)}.cgx{font-size:13.5px;line-height:1.55;margin:8px 0 0}.exs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.exs img{width:100%;aspect-ratio:4/3;object-fit:contain;border-radius:8px;border:2px solid;background:var(--line);display:block}.cgfs.ax{grid-template-columns:1fr}.ax img{max-height:70vh;object-fit:contain;background:var(--line)}
 </style>
 </head>
 <body class="out">
@@ -723,7 +723,7 @@ function go(v){
   if(ROLE==="tl")v="photos";
   if(ROLE==="admin"&&!S&&["photos","prev","setup"].includes(v))v="dash";
   if(ROLE==="admin"&&((v==="logos"&&!(ISDEV||PERM.logos))||(v==="admins"&&!ISDEV)))v="dash";
-  cur=v;document.body.classList.toggle("out",!ROLE);
+  cur=v;document.body.classList.toggle("out",!ROLE);if(ROLE&&!window._exl){window._exl=1;loadEx()}
   VIEWS.forEach(x=>$("#v-"+x).classList.toggle("on",x===v));
   $("#tbt").textContent=(S&&["photos","prev","setup"].includes(v)?S.name+" — ":"")+(v==="sys"&&!ISDEV?"My account":TITLES[v]);
   renderMenu();renderBnav();closeMenu();window.scrollTo(0,0);
@@ -738,7 +738,7 @@ function renderMenu(){
   if(ROLE==="admin"){
     mh("Schools");mi("🏫  All schools","dash");mi("➕  New school","new");
     if(S){mh(S.name||"School");mi("📷  Photos","photos");mi("👁  Report preview","prev");mi("⚙  School setup","setup")}
-    mh("System");mi("📖  Photo guide",null,()=>{closeMenu();guide(null,null,null)});mi("🧩  Guide examples","examples");if(ISDEV||PERM.logos)mi("🖼  Logos","logos");
+    mh("System");mi("🧩  Guide examples","examples");if(ISDEV||PERM.logos)mi("🖼  Logos","logos");
     if(ISDEV){mi("👥  Admins","admins");mi("🔌  Connection & Account","sys")}else mi("🔑  My account","sys");
   }else if(ROLE==="tl"){mh(S?S.name:"My school");mi("📷  Photos","photos");mi("📖  Photo guide",null,()=>{closeMenu();guide(null,null,null)})}
   mh("");mi("↻  Sync now",null,syncNow);mi("⎋  Logout",null,logout);
@@ -1148,6 +1148,7 @@ function guideEx(){
 }
 /* ================= admin guide examples ================= */
 let EXC=[];
+const NOEX={en:"No examples yet.",hi:"अभी कोई उदाहरण नहीं है।",ne:"अहिलेसम्म कुनै उदाहरण छैन।",ar:"لا توجد أمثلة بعد."};
 const EXL={en:"Examples from admin",hi:"एडमिन के उदाहरण",ne:"एडमिनका उदाहरण",ar:"أمثلة من المشرف"};
 const exEsc=t=>String(t==null?"":t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 async function loadEx(){
@@ -1156,7 +1157,7 @@ async function loadEx(){
 }
 function guideAx(){
   if(!EXC.length)return"";
-  return '<h3 class="gdxh">'+EXL[GLANG]+'</h3>'+EXC.map(e=>'<div class="cgc"><div class="cgt">'+exEsc(e.t)+'</div><div class="cgfs">'+["b","d","a"].map((k,j)=>'<figure><div style="border-color:'+CGC[k]+'">'+(e[k]?'<img src="'+e[k].url+'" alt="" style="width:100%;display:block">':'<div class="cgno">—</div>')+'</div><figcaption style="color:'+CGC[k]+'">'+STG[j]+'</figcaption></figure>').join("")+'</div>'+(e.x?'<p class="cgx">'+exEsc(e.x).replace(/\n/g,"<br>")+'</p>':'')+'</div>').join("");
+  return '<h3 class="gdxh">'+EXL[GLANG]+'</h3>'+EXC.map(e=>'<div class="cgc"><div class="cgt">'+exEsc(e.t)+'</div><div class="cgfs ax">'+["b","d","a"].map((k,j)=>'<figure><div style="border-color:'+CGC[k]+'">'+(e[k]?'<img src="'+e[k].url+'" alt="" style="width:100%;display:block">':'<div class="cgno">—</div>')+'</div><figcaption style="color:'+CGC[k]+'">'+STG[j]+'</figcaption></figure>').join("")+'</div>'+(e.x?'<p class="cgx">'+exEsc(e.x).replace(/\n/g,"<br>")+'</p>':'')+'</div>').join("");
 }
 async function renderExamples(){
   const v=$("#v-examples");v.innerHTML="";
@@ -1179,13 +1180,13 @@ async function renderExamples(){
 }
 function renderExForm(E){
   const v=$("#v-examples");v.innerHTML="";
-  const c=el("div",{className:"card"}),ti=el("input",{type:"text",maxLength:120,placeholder:"Example ka naam (jaise Window gap)",value:E.t||""}),tx=el("textarea",{rows:6,maxLength:2000,placeholder:"Team leader ko kya karna hai, yaha likho…",value:E.x||""}),sl=el("div",{className:"exs"});
+  const c=el("div",{className:"card"}),ti=el("input",{type:"text",maxLength:120,placeholder:"Example ka naam (jaise Window gap)",value:E.t||""}),tx=el("textarea",{rows:6,style:"width:100%;display:block",maxLength:2000,placeholder:"Team leader ko kya karna hai, yaha likho…",value:E.x||""}),sl=el("div",{className:"exs"});
   ["b","d","a"].forEach((k,j)=>{
     const w=el("div"),im=el("img",{alt:"",style:"border-color:"+CGC[k]}),fi=el("input",{type:"file",accept:"image/*",className:"hide"}),bt=el("button",{className:"ghost",type:"button",textContent:STG[j]+" photo",style:"width:100%;margin-top:6px"});
-    const sh=()=>{im.src=E[k]?E[k].url:"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 3'%3E%3C/svg%3E"};sh();
+    const rm=el("button",{className:"ghost bad",type:"button",textContent:"Photo hatao",style:"width:100%;margin-top:6px"});rm.onclick=()=>{E[k]=null;sh()};const sh=()=>{rm.style.display=E[k]?"":"none";im.src=E[k]?E[k].url:"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 3'%3E%3C/svg%3E"};sh();
     bt.onclick=()=>fi.click();
-    fi.onchange=async()=>{const f=fi.files[0];if(!f)return;try{E[k]=await shrink(f,640);sh()}catch(e){toast("Photo khul nahi payi.")}};
-    w.append(im,bt,fi);sl.append(w);
+    fi.onchange=async()=>{const f=fi.files[0];if(!f)return;try{E[k]=await shrink(f,800);sh()}catch(e){toast("Photo khul nahi payi.")}};
+    w.append(im,bt,rm,fi);sl.append(w);
   });
   const sv=el("button",{className:"go",type:"button",textContent:"Save"}),cn=el("button",{className:"ghost",type:"button",textContent:"Cancel"});
   cn.onclick=renderExamples;
@@ -1202,16 +1203,12 @@ function guideRender(){
   const L=GT[GLANG],i=GD.s;
   $("#gdt").textContent=L.title;
   $("#gdl").innerHTML=Object.keys(GT).map(k=>'<button type="button" data-l="'+k+'" aria-pressed="'+(k===GLANG)+'">'+GT[k].name+'</button>').join("");
-  let h="";
-  if(i!=null)h+='<div class="gdst" style="background:'+GC["bda"[i]]+'">'+L.st[i]+'</div>';
-  h+='<div class="gdsc">'+["b","d","a"].map((k,j)=>'<figure'+(i===j?' class="cur"':'')+'><div style="border-color:'+GC[k]+'">'+scene(k)+'</div><figcaption style="color:'+GC[k]+'">'+STG[j]+'</figcaption></figure>').join("")+'</div><p class="gdsm">'+L.same+'</p>';
-  h+='<div class="gdco">'+cornerSvg()+'<p>'+L.corner+'</p></div><ol class="gdru">'+L.rules.map(r=>'<li>'+r+'</li>').join("")+'</ol>';
-  h+=guideAx()+guideEx();$("#gdb").innerHTML=h;$("#gdb").dir=GLANG==="ar"?"rtl":"ltr";
+  let h=guideAx()||'<p class="note">'+NOEX[GLANG]+'</p>';$("#gdb").innerHTML=h;$("#gdb").dir=GLANG==="ar"?"rtl":"ltr";
   $("#gdgo").textContent=GD.kind==="cam"?L.cam:GD.kind==="gal"?L.gal:L.ok;$("#gdsk").textContent=L.skip;
   $("#gdskip").parentElement.style.display=GD.kind?"flex":"none";
 }
 function guide(s,kind,go){
-  if(kind&&(LS.get("gskip")||0)>Date.now()){go&&go();return}
+  if(kind&&((LS.get("gskip")||0)>Date.now()||!EXC.length)){go&&go();loadEx();return}
   GD={s,kind,go};$("#gdskip").checked=false;guideRender();$("#gd").classList.add("on");const n0=JSON.stringify(EXC);loadEx().then(()=>{if(JSON.stringify(EXC)!==n0&&$("#gd").classList.contains("on"))guideRender()});
 }
 $("#gdl").onclick=e=>{const b=e.target.closest("button");if(!b)return;GLANG=b.dataset.l;LS.set("glang",GLANG);guideRender()};
