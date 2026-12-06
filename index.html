@@ -79,6 +79,26 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 .code{font:700 22px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.12em;color:var(--acc)}
 #toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(20px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);padding:9px 14px;border-radius:8px;font-size:13.5px;max-width:90%;display:none;z-index:60}
 .hide{display:none}
+#gd{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:85;display:none}
+#gd.on{display:flex;align-items:flex-end;justify-content:center}
+.gdbox{background:var(--card);width:100%;max-width:560px;max-height:94dvh;overflow:auto;border-radius:18px 18px 0 0;padding:14px 14px 4px}
+@media (min-width:700px){#gd.on{align-items:center}.gdbox{border-radius:18px}}
+.gdh{display:flex;justify-content:space-between;align-items:center;gap:10px}.gdh b{font-size:16px}
+.gdh button{border:0;background:var(--line);color:var(--ink);width:36px;height:36px;border-radius:50%;font-size:16px;cursor:pointer}
+.gdl{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.gdl button{border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:18px;padding:5px 12px;cursor:pointer}
+.gdl button[aria-pressed=true]{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+.gdst{border-radius:10px;padding:10px 12px;color:#fff;font-weight:700;margin-bottom:8px}
+.gdsc{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0 4px}
+.gdsc figure{margin:0}.gdsc figure>div{border:3px solid;border-radius:8px;overflow:hidden;opacity:.72;background:#fff}
+.gdsc figure.cur>div{opacity:1;box-shadow:0 0 0 2px var(--acc)}
+.gdsc svg{display:block;width:100%;height:auto}
+.gdsc figcaption{text-align:center;font-size:11.5px;font-weight:800;margin-top:3px}
+.gdsm{font-size:12.5px;color:var(--mut);text-align:center;margin:2px 0 10px}
+.gdco{display:flex;gap:10px;align-items:center;margin:8px 0}.gdco svg{width:44%;flex:none;background:#fff;border-radius:8px}.gdco p{margin:0;font-weight:600}
+.gdru{padding-inline-start:22px;margin:8px 0}.gdru li{margin:8px 0}
+.gdf{position:sticky;bottom:0;background:var(--card);padding:10px 0 12px;display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+#swrow{display:none}body.tlonly #swrow{display:block}body.tlonly #adminBox,body.tlonly #conn{display:none}
 @property --x{syntax:"<length>";inherits:true;initial-value:0px}
 :root{--nb:#0f2b30;--np:#0e7c86}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--nb:#16383f}}
@@ -140,13 +160,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 <section class="view" id="v-login">
   <div class="card">
     <h2>Deep Cleaning Report System</h2>
-    <h3>Admin / Developer</h3>
+    <div id="adminBox"><h3>Admin / Developer</h3>
     <label>Email<input type="text" id="em" inputmode="email" autocomplete="username" autocapitalize="none" placeholder="name@example.com"></label>
     <label>Password<input type="password" id="pw" autocomplete="current-password" placeholder="Password"></label>
-    <div class="rowb"><button class="go" id="adm">Admin login</button><button class="ghost" id="fp" type="button">Password bhool gaye?</button></div>
+    <div class="rowb"><button class="go" id="adm">Admin login</button><button class="ghost" id="fp" type="button">Password bhool gaye?</button></div></div>
     <h3 style="margin-top:22px">Team Leader</h3>
     <label>School code<input type="text" id="tlc" autocapitalize="characters" placeholder="e.g. K7M2QXPA"></label>
     <button class="go alt" id="tlb">Open my school</button>
+    <div id="swrow" class="note" style="margin-top:16px"><button class="ghost" id="swadmin" type="button">Main admin hun</button></div>
   </div>
   <details class="card" id="conn"><summary>Connection setup (sirf admin, ek baar)</summary>
     <p class="note">Ye 4 cheezein yahan daalo. Team leader ko “Share link” se ye apne aap mil jaati hain.</p>
@@ -208,6 +229,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
   <div id="lbs"><img id="lbi" alt=""></div>
   <div class="lbb"><button id="lbrot" type="button" aria-label="Rotate photo">↻</button><button id="lbp" type="button" aria-label="Previous">‹</button><button id="lbm" type="button" aria-label="Zoom out">−</button><button id="lbr" type="button" aria-label="Reset zoom">1×</button><button id="lbz" type="button" aria-label="Zoom in">+</button><button id="lbn" type="button" aria-label="Next">›</button></div>
 </div>
+<div id="gd" role="dialog" aria-modal="true" aria-label="Photo guide"><div class="gdbox">
+  <div class="gdh"><b id="gdt"></b><button id="gdx" type="button" aria-label="Close">✕</button></div>
+  <div class="gdl" id="gdl"></div>
+  <div id="gdb"></div>
+  <div class="gdf"><label class="chk" style="margin:0;font-size:12.5px"><input type="checkbox" id="gdskip"><span id="gdsk"></span></label><button class="go" id="gdgo" type="button"></button></div>
+</div></div>
 <div id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -237,23 +264,36 @@ const lget=(st,k)=>tx(st,"readonly",s=>s.get(k)),lput=(st,k,v)=>tx(st,"readwrite
 const urlMem=new Map();
 
 /* ================= cloud: Firebase (REST) + Google Apps Script ================= */
-let AUTH=LS.get("auth");
-function setAuth(j){AUTH={id:j.idToken,rt:j.refreshToken,exp:Date.now()+Math.max(60,(+j.expiresIn||3600)-120)*1000,uid:j.localId,email:j.email||""};LS.set("auth",AUTH)}
+const SS={get:k=>{try{return JSON.parse(sessionStorage.getItem(k))}catch(e){return null}},set:(k,v)=>{try{sessionStorage.setItem(k,JSON.stringify(v))}catch(e){}},del:k=>{try{sessionStorage.removeItem(k)}catch(e){}}};
+let AUTH=LS.get("auth")||SS.get("auth");
+function saveAuth(){if(ROLE==="tl"){SS.set("auth",AUTH);LS.del("auth")}else{LS.set("auth",AUTH);SS.del("auth")}}
+function setAuth(j){AUTH={id:j.idToken,rt:j.refreshToken,exp:Date.now()+Math.max(60,(+j.expiresIn||3600)-120)*1000,uid:j.localId,email:j.email||""};saveAuth()}
 async function token(){
   if(!AUTH)throw new Error("Login chahiye.");
   if(Date.now()<AUTH.exp)return AUTH.id;
   let r;try{r=await fetch(TOKU()+"/token?key="+encodeURIComponent(CFG.ak),{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:"grant_type=refresh_token&refresh_token="+encodeURIComponent(AUTH.rt)})}catch(e){throw new Error("Internet nahi hai.")}
   const j=await r.json();if(j.error)throw new Error("Session khatam hui. Dobara login karo.");
-  AUTH={...AUTH,id:j.id_token,rt:j.refresh_token||AUTH.rt,exp:Date.now()+Math.max(60,(+j.expires_in||3600)-120)*1000};LS.set("auth",AUTH);return AUTH.id;
+  AUTH={...AUTH,id:j.id_token,rt:j.refresh_token||AUTH.rt,exp:Date.now()+Math.max(60,(+j.expires_in||3600)-120)*1000};saveAuth();return AUTH.id;
 }
 const fbu=p=>CFG.fb.replace(/\/+$/,"")+"/"+p+".json";
 async function fb(method,path,body){
   const t=AUTH?await token():null;
   const r=await fetch(fbu(path)+(t?"?auth="+encodeURIComponent(t):""),{method,headers:body!==undefined?{"Content-Type":"application/json"}:undefined,body:body!==undefined?JSON.stringify(body):undefined});
   if(!r.ok)throw new Error(r.status===401||r.status===403?"Permission nahi hai (login ya haq check karo).":"Database error "+r.status);
+  const txt=await r.text();
+  if(!path.startsWith("usage/"))usageAdd(txt.length);
   if(method!=="GET")bump(path);
-  return r.json();
+  return txt?JSON.parse(txt):null;
 }
+const monthKey=()=>new Date().toISOString().slice(0,7);
+let usageT=null;
+function usageAdd(n){const k="usage:"+monthKey();LS.set(k,(LS.get(k)||0)+n);if(!usageT&&AUTH)usageT=setTimeout(reportUsage,20*60*1000)}
+async function reportUsage(){usageT=null;if(!AUTH||!cfgOk())return;try{await fb("PUT","usage/"+monthKey()+"/"+AUTH.uid,LS.get("usage:"+monthKey())||0)}catch(e){}}
+document.addEventListener("visibilitychange",()=>{if(document.hidden)reportUsage()});
+let LOWDATA=!!LS.get("lowdata"),lastAct=Date.now();
+["pointerdown","keydown","touchstart"].forEach(ev=>addEventListener(ev,()=>{lastAct=Date.now()},{passive:true}));
+async function loadLowData(){try{LOWDATA=!!(await dbGetR("config/lowdata"));LS.set("lowdata",LOWDATA)}catch(e){}}
+function pollDelay(){let d=LOWDATA?300000:40000;if(Date.now()-lastAct>300000)d*=3;return d}
 const bumpT={};
 function bump(path){const m=path.match(/^schools\/([^\/]+)(\/.*)?$/);if(!m||m[2]==="/ver")return;clearTimeout(bumpT[m[1]]);bumpT[m[1]]=setTimeout(()=>fb("PUT","schools/"+m[1]+"/ver",Date.now()).catch(()=>{}),300)}
 const dbGetR=p=>fb("GET",p),dbPutR=(p,v)=>fb("PUT",p,v),dbPatchR=(p,v)=>fb("PATCH",p,v),dbDelR=p=>fb("DELETE",p);
@@ -270,14 +310,14 @@ function genCode(){const c="ABCDEFGHJKMNPQRSTUVWXYZ23456789",a=crypto.getRandomV
 
 /* ================= reused report engine ================= */
 function bytes(url){const b=atob(url.split(",")[1]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
-async function shrink(file,max=1000,png=false){
+async function shrink(file,max=900,png=false){
   let src=null;
   try{src=await createImageBitmap(file,{imageOrientation:"from-image"})}catch(e){}
   if(!src)src=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(file)});
   const w0=src.width||src.naturalWidth,h0=src.height||src.naturalHeight,k=Math.min(1,max/Math.max(w0,h0));
   const c=document.createElement("canvas");c.width=Math.round(w0*k);c.height=Math.round(h0*k);
   c.getContext("2d").drawImage(src,0,0,c.width,c.height);
-  return {url:png?c.toDataURL("image/png"):c.toDataURL("image/jpeg",.82),w:c.width,h:c.height,type:png?"png":"jpg",fmt:png?"PNG":"JPEG"};
+  return {url:png?c.toDataURL("image/png"):c.toDataURL("image/jpeg",.78),w:c.width,h:c.height,type:png?"png":"jpg",fmt:png?"PNG":"JPEG"};
 }
 
 const T=tw=>tw*0.0176389;
@@ -598,8 +638,8 @@ function mkZone(a,s){
   z.querySelector(".nm").textContent=STAGES[s];
   const setA=()=>{if(active&&active.z)active.z.classList.remove("active");active={a,s,z};z.classList.add("active")};
   z.addEventListener("click",setA);z.addEventListener("focus",setA);
-  z.querySelector(".cam").onclick=e=>{e.stopPropagation();setA();camPicker.click()};
-  z.querySelector(".gal").onclick=e=>{e.stopPropagation();setA();galPicker.click()};
+  z.querySelector(".cam").onclick=e=>{e.stopPropagation();setA();guide(s,"cam",()=>camPicker.click())};
+  z.querySelector(".gal").onclick=e=>{e.stopPropagation();setA();guide(s,"gal",()=>galPicker.click())};
   ["dragenter","dragover"].forEach(ev=>z.addEventListener(ev,e=>{e.preventDefault();z.classList.add("over")}));
   z.addEventListener("dragleave",e=>{if(!z.contains(e.relatedTarget))z.classList.remove("over")});
   z.addEventListener("drop",e=>{e.preventDefault();z.classList.remove("over");setA();const f=[...e.dataTransfer.files];if(!f.length)return toast("Ye photo file ki tarah nahi mili. Pehle save karo, phir drag karo.");addFiles(a,s,f)});
@@ -664,7 +704,7 @@ async function refresh(){
   }catch(e){if(ROLE==="tl"&&/^Permission/.test(e.message)){toast("Aapka access band kar diya gaya hai.",6000);logout()}}
 }
 async function syncNow(){closeMenu();await pump();await refresh();if(cur==="dash")loadDash(true);toast("Sync ho gaya ✓")}
-setInterval(refresh,40000);setInterval(pump,30000);
+(function loop(){setTimeout(async()=>{try{await refresh()}catch(e){}loop()},pollDelay())})();setInterval(pump,30000);
 addEventListener("online",()=>{pump();updBadge()});addEventListener("offline",updBadge);
 
 /* ================= navigation + side menu ================= */
@@ -692,9 +732,9 @@ function renderMenu(){
   if(ROLE==="admin"){
     mh("Schools");mi("🏫  All schools","dash");mi("➕  New school","new");
     if(S){mh(S.name||"School");mi("📷  Photos","photos");mi("👁  Report preview","prev");mi("⚙  School setup","setup")}
-    mh("System");if(ISDEV||PERM.logos)mi("🖼  Logos","logos");
+    mh("System");mi("📖  Photo guide",null,()=>{closeMenu();guide(null,null,null)});if(ISDEV||PERM.logos)mi("🖼  Logos","logos");
     if(ISDEV){mi("👥  Admins","admins");mi("🔌  Connection & Account","sys")}else mi("🔑  My account","sys");
-  }else if(ROLE==="tl"){mh(S?S.name:"My school");mi("📷  Photos","photos")}
+  }else if(ROLE==="tl"){mh(S?S.name:"My school");mi("📷  Photos","photos");mi("📖  Photo guide",null,()=>{closeMenu();guide(null,null,null)})}
   mh("");mi("↻  Sync now",null,syncNow);mi("⎋  Logout",null,logout);
 }
 
@@ -723,11 +763,13 @@ function applyRole(r){
   else if(r.r==="admin"){ROLE="admin";ISDEV=false;AID=AUTH.uid;PERM={logos:!!r.logos,del:!!r.del}}
   else if(r.r==="tl")ROLE="tl";
 }
-function signOutLocal(){AUTH=null;LS.del("auth");LS.del("sess");LS.del("role")}
+function signOutLocal(){AUTH=null;LS.del("auth");SS.del("auth");LS.del("sess");LS.del("role")}
 function renderLogin(){
+  document.body.classList.toggle("tlonly",!!LS.get("tlonly"));
   $("#c_fb").value=CFG.fb||"";$("#c_ak").value=CFG.ak||"";$("#c_sc").value=CFG.sc||"";$("#c_key").value=CFG.key||"";
   $("#conn").open=!cfgOk();
 }
+$("#swadmin").onclick=()=>{LS.del("tlonly");renderLogin()};
 $("#c_save").onclick=()=>{CFG={...CFG,fb:$("#c_fb").value.trim(),ak:$("#c_ak").value.trim(),sc:$("#c_sc").value.trim(),key:$("#c_key").value.trim()};LS.set("cfg",CFG);toast("Save ho gaya ✓");renderLogin()};
 $("#adm").onclick=async()=>{
   if(!cfgOk())return toast("Pehle Connection setup bharo.");
@@ -744,7 +786,7 @@ $("#fp").onclick=async()=>{
   const em=$("#em").value.trim();if(!em)return toast("Pehle apna email upar likho.");
   try{await authCall("sendOobCode",{requestType:"PASSWORD_RESET",email:em});toast("Password reset ka email bhej diya ✓ (spam bhi dekh lo).",6000)}catch(e){toast(e.message)}
 };
-async function afterAdmin(){await loadLogos();go("dash")}
+async function afterAdmin(){await loadLogos();loadLowData();go("dash")}
 async function makeTL(code){
   let j;
   try{j=await authCall("signUp",{email:tlEmail(code),password:tlPass(code),returnSecureToken:true})}
@@ -763,12 +805,12 @@ async function tlLogin(code){
     setAuth(await authCall("signInWithPassword",{email:tlEmail(code),password:tlPass(code),returnSecureToken:true}));
     const r=await loadRole();
     if(!r||r.r!=="tl"||!r.sid){signOutLocal();return toast("Ye code ab chalu nahi hai.")}
-    LS.set("role",r);ROLE="tl";await openSchool(r.sid);go("photos");pump();
+    LS.set("role",r);ROLE="tl";saveAuth();await openSchool(r.sid);loadLowData();go("photos");pump();
   }catch(e){ROLE=null;signOutLocal();toast(/Email ya password galat/.test(e.message)?"Code galat hai.":e.message)}
 }
 $("#tlb").onclick=()=>tlLogin();
 function logout(){ROLE=null;ISDEV=false;PERM={};AID=null;S=null;acts=[];signOutLocal();closeMenu();go("login")}
-function joinLink(){return location.origin+location.pathname+"#join="+btoa(JSON.stringify({f:CFG.fb,a:CFG.ak,s:CFG.sc,k:CFG.key,c:S.code,i:CFG.idt,t:CFG.tok}))}
+function joinLink(){return location.origin+location.pathname+"#cfg="+btoa(JSON.stringify({f:CFG.fb,a:CFG.ak,s:CFG.sc,k:CFG.key,i:CFG.idt,t:CFG.tok,m:"tl"}))}
 
 /* ================= admin: dashboard + new school ================= */
 let IDX={};
@@ -827,9 +869,14 @@ function renderSetup(){
     el("label",{className:"chk"},yr,"Date me saal (year) bhi dikhao"),
     fld("Report title","ttl"),fld("Region line","reg"),fld("Sub line (optional)","sub","text","e.g. TFM32-Charter School - AUH"),fld("Activities bar","bar"),
     el("label",{},"Photo style",sel)));
-  const code=el("div",{className:"code",textContent:S.code||"—"}),cp=el("button",{className:"go",type:"button",textContent:"Copy team leader link"}),nc=el("button",{className:"ghost",type:"button",textContent:"New code"});
+  const code=el("div",{className:"code",textContent:S.code||"—"}),wa=el("button",{className:"go",type:"button",textContent:"WhatsApp par bhejo"}),cp=el("button",{className:"ghost",type:"button",textContent:"Copy link"}),cc=el("button",{className:"ghost",type:"button",textContent:"Copy code"}),nc=el("button",{className:"ghost",type:"button",textContent:"New code"});
   ensureTL().catch(()=>{});
-  cp.onclick=async()=>{try{await ensureTL()}catch(e){return toast("Team leader access nahi ban paya: "+e.message)}const l=joinLink();try{await navigator.clipboard.writeText(l);toast("Link copy ho gaya — WhatsApp par bhej do ✓")}catch(e){prompt("Link copy karo:",l)}};
+  const msg=()=>"Deep Cleaning Report app\nSchool: "+S.name+"\n\n1) Link kholo: "+joinLink()+"\n2) Login page par ye code daalo: "+S.code;
+  const share=async(fn)=>{try{await ensureTL()}catch(e){return toast("Team leader access nahi ban paya: "+e.message)}fn()};
+  const copy=async(t,ok)=>{try{await navigator.clipboard.writeText(t);toast(ok)}catch(e){prompt("Copy karo:",t)}};
+  wa.onclick=()=>share(()=>window.open("https://wa.me/?text="+encodeURIComponent(msg()),"_blank"));
+  cp.onclick=()=>share(()=>copy(joinLink(),"Link copy ho gaya ✓"));
+  cc.onclick=()=>share(()=>copy(S.code,"Code copy ho gaya ✓"));
   arm(nc,async()=>{
     try{
       const old=S.tluid,n=genCode(),tl=await makeTL(n);
@@ -838,7 +885,7 @@ function renderSetup(){
       S.code=n;S.tluid=tl;code.textContent=n;toast("Naya code ban gaya. Purana code band.");
     }catch(e){toast("Code nahi badla: "+e.message)}
   },"Pakka? Purana code band hoga");
-  v.append(el("div",{className:"card"},el("h2",{textContent:"Team leader access"}),el("p",{className:"note",textContent:"Team leader ko email / password nahi chahiye. Wo sirf ye code (ya link) use karta hai, aur sirf is school ki photos dal / dekh / delete kar sakta hai."}),code,el("div",{className:"rowb",style:"margin-top:10px"},cp,nc)));
+  v.append(el("div",{className:"card"},el("h2",{textContent:"Team leader access"}),el("p",{className:"note",textContent:"Link sab schools ke liye ek hi hai. Team leader link kholega to usse pehle LOGIN PAGE dikhega, wahan wo ye code daalega, tabhi apne school ka dashboard khulega. Wo sirf is school ki photos dal / dekh / delete kar sakta hai."}),code,el("div",{className:"rowb",style:"margin-top:10px"},wa,cp,cc,nc)));
   v.append(el("div",{className:"card",id:"sa"}));renderSetupActs();
   const del=el("button",{className:"ghost bad",type:"button",textContent:"Delete this school"});
   arm(del,deleteSchool,"Sab delete hoga! Tap again");
@@ -933,6 +980,20 @@ async function getOrCreateUser(email,pw){
   }
 }
 const cfgLink=()=>location.origin+location.pathname+"#cfg="+btoa(JSON.stringify({f:CFG.fb,a:CFG.ak,s:CFG.sc,k:CFG.key,i:CFG.idt,t:CFG.tok}));
+async function usageCard(v){
+  const box=el("div",{className:"card"},el("h2",{textContent:"Firebase download meter (is mahine)"}));v.append(box);
+  const bar=el("div",{style:"height:12px;border-radius:8px;background:var(--line);overflow:hidden;margin:8px 0"}),fill=el("div",{style:"height:100%;width:0;background:var(--acc)"}),txt=el("p",{className:"note",textContent:"Load ho raha hai…"});
+  bar.append(fill);
+  const lw=el("input",{type:"checkbox",checked:LOWDATA}),lwl=el("label",{className:"chk"},lw,"Low-data mode (sab device kam baar refresh karenge)");
+  lw.onchange=async()=>{try{await dbPutR("config/lowdata",lw.checked);LOWDATA=lw.checked;LS.set("lowdata",LOWDATA);toast(lw.checked?"Low-data mode chalu ✓":"Low-data mode band")}catch(e){lw.checked=!lw.checked;toast("Nahi badla: "+e.message)}};
+  box.append(txt,bar,lwl,el("p",{className:"note",textContent:"Ye aankda app ke hisaab se hai (asli figure Firebase console → Usage me dekho). Limit 10 GB / mahina."}));
+  try{
+    const U=await dbGetR("usage/"+monthKey())||{},tot=Object.values(U).reduce((a,b)=>a+(+b||0),0),pct=tot/(10*1024**3)*100;
+    fill.style.width=Math.min(100,pct).toFixed(2)+"%";fill.style.background=pct>=90?"var(--bad)":pct>=70?"var(--b)":"var(--acc)";
+    const mb=tot/1048576;
+    txt.textContent=(mb>=1024?(mb/1024).toFixed(2)+" GB":mb.toFixed(1)+" MB")+" use hua  •  "+pct.toFixed(2)+"% of 10 GB  •  "+Object.keys(U).length+" device"+(pct>=70?"  —  ⚠ Low-data mode chalu kar do":"");
+  }catch(e){txt.textContent="Meter load nahi hua: "+e.message}
+}
 async function renderSys(){
   const v=$("#v-sys");v.innerHTML="";
   if(ISDEV){
@@ -945,6 +1006,7 @@ async function renderSys(){
     const tu=el("button",{className:"ghost",type:"button",textContent:"Test Drive upload"});
     tu.onclick=async()=>{res.style.whiteSpace="pre-line";res.textContent="Upload test chal raha hai…";try{const r=await sc({action:"upload",sid:"test",school:"TEST",name:"test.jpg",data:"AAAA"});await sc({action:"delete",id:r.id});res.textContent="✅ Google Drive upload + delete OK"}catch(e){res.textContent="❌ "+e.message}};
     v.append(el("div",{className:"card"},el("h2",{textContent:"Connection (sirf Developer)"}),el("label",{},"Firebase Database URL",fbI),el("label",{},"Firebase Web API key",akI),el("label",{},"Apps Script Web App URL",scI),el("label",{},"Script key",kI),el("div",{className:"rowb"},save,tu),res,el("p",{className:"note",textContent:lastErr?"Last upload error: "+lastErr:""})));
+    usageCard(v);
   }
   const np=el("input",{type:"password",placeholder:"Naya password (kam se kam 6 akshar)",autocomplete:"new-password"}),sp=el("button",{className:"go",type:"button",textContent:"Password badlo"});
   sp.onclick=async()=>{
@@ -994,6 +1056,66 @@ async function renderAdmins(){
   });
 }
 
+/* ================= photo guide ================= */
+const GC={b:"#a85a0a",d:"#1d6fb8",a:"#1f8a4c"},STG=["BEFORE","DURING","AFTER"];
+const GT={
+ en:{name:"English",title:"How to take Before / During / After photos",
+  st:["BEFORE — take it before any cleaning starts, standing at your fixed spot.","DURING — take it while cleaning is going on, from the SAME spot.","AFTER — take it when cleaning is finished, from the SAME spot."],
+  same:"Same spot • same angle • same background in all 3 photos",corner:"Example: standing at Corner 4 — take all three photos from here.",
+  rules:["Pick ONE spot (for example Corner 4). Stand on the same spot for Before, During and After.","Same angle, same height, same distance. Do not zoom in only on the dirt.","The background must look the same in all 3 photos: same walls, paint, door, window and things in the room.","Photo 1 of Before, During and After = the same spot. Photo 2 = another spot. Photo 3 = another spot.","Hold the phone steady, good light, no finger on the lens, not blurry. Upload each photo in the correct box."],
+  cam:"Open camera",gal:"Open gallery",ok:"Got it",skip:"Don't show for 1 hour"},
+ hi:{name:"हिन्दी",title:"Before / During / After फ़ोटो कैसे लें",
+  st:["BEFORE — सफ़ाई शुरू होने से पहले, अपनी तय जगह पर खड़े होकर।","DURING — सफ़ाई के दौरान, उसी जगह से।","AFTER — सफ़ाई पूरी होने के बाद, उसी जगह से।"],
+  same:"तीनों फ़ोटो में वही जगह • वही एंगल • वही पीछे का नज़ारा",corner:"उदाहरण: कोना 4 पर खड़े हैं — तीनों फ़ोटो यहीं से लो।",
+  rules:["एक जगह चुनो (जैसे कोना 4)। Before, During और After तीनों फ़ोटो उसी जगह पर खड़े होकर लो।","एंगल, ऊँचाई और दूरी वही रखो। सिर्फ़ गंदगी पर ज़ूम मत करो।","तीनों फ़ोटो में पीछे का नज़ारा एक जैसा दिखे: वही दीवारें, रंग, दरवाज़ा, खिड़की और सामान।","Before, During, After की फ़ोटो नंबर 1 एक ही जगह की हो। फ़ोटो नंबर 2 दूसरी जगह की, नंबर 3 तीसरी जगह की।","फ़ोन सीधा और स्थिर रखो, रोशनी अच्छी हो, उंगली लेंस पर न हो, फ़ोटो धुंधली न हो। हर फ़ोटो सही बॉक्स में डालो।"],
+  cam:"कैमरा खोलो",gal:"गैलरी खोलो",ok:"समझ गया",skip:"1 घंटे तक न दिखाओ"},
+ ne:{name:"नेपाली",title:"Before / During / After फोटो कसरी खिच्ने",
+  st:["BEFORE — सरसफाइ सुरु हुनुअघि, आफ्नो तोकिएको ठाउँमा उभिएर।","DURING — सरसफाइ चलिरहँदा, उही ठाउँबाट।","AFTER — सरसफाइ सकिएपछि, उही ठाउँबाट।"],
+  same:"तीनै फोटोमा उही ठाउँ • उही कोण • उही पछाडिको दृश्य",corner:"उदाहरण: कुना ४ मा उभिएको — तीनै फोटो यहीँबाट खिच्नुहोस्।",
+  rules:["एउटा ठाउँ छान्नुहोस् (जस्तै कुना ४)। Before, During र After तीनै फोटो त्यही ठाउँमा उभिएर खिच्नुहोस्।","कोण, उचाइ र दूरी उही राख्नुहोस्। फोहोरमा मात्र जुम नगर्नुहोस्।","तीनै फोटोमा पछाडिको दृश्य उस्तै देखिनुपर्छ: उही भित्ता, रङ, ढोका, झ्याल र सामान।","Before, During, After को फोटो नम्बर १ एउटै ठाउँको हुनुपर्छ। फोटो नम्बर २ अर्को ठाउँको, नम्बर ३ तेस्रो ठाउँको।","फोन स्थिर र सीधा राख्नुहोस्, उज्यालो राम्रो होस्, औंला लेन्समा नपरोस्, फोटो धमिलो नहोस्। प्रत्येक फोटो सही बक्समा हाल्नुहोस्।"],
+  cam:"क्यामेरा खोल्नुहोस्",gal:"ग्यालरी खोल्नुहोस्",ok:"बुझें",skip:"१ घण्टा नदेखाउनुहोस्"},
+ ar:{name:"العربية",title:"كيف تلتقط صور قبل / أثناء / بعد",
+  st:["قبل (BEFORE) — قبل بدء التنظيف، من مكانك المحدد.","أثناء (DURING) — أثناء التنظيف، من نفس المكان.","بعد (AFTER) — بعد الانتهاء من التنظيف، من نفس المكان."],
+  same:"الصور الثلاث: نفس المكان • نفس الزاوية • نفس الخلفية",corner:"مثال: الوقوف عند الزاوية 4 — التقط الصور الثلاث من هنا.",
+  rules:["اختر مكانًا واحدًا (مثلًا الزاوية 4). قف في المكان نفسه لالتقاط صور قبل وأثناء وبعد.","حافظ على الزاوية والارتفاع والمسافة نفسها. لا تقرّب الصورة على الأوساخ فقط.","يجب أن تبدو الخلفية متطابقة في الصور الثلاث: الجدران والطلاء والباب والنافذة والأغراض نفسها.","الصورة رقم 1 في قبل وأثناء وبعد من المكان نفسه. الصورة رقم 2 من مكان آخر، والصورة رقم 3 من مكان ثالث.","أمسك الهاتف بثبات، وتأكد من الإضاءة الجيدة، وأن الأصابع لا تغطي العدسة، وأن الصورة غير مشوشة. ارفع كل صورة في الصندوق الصحيح."],
+  cam:"افتح الكاميرا",gal:"افتح المعرض",ok:"فهمت",skip:"لا تُظهر لمدة ساعة"}
+};
+function scene(k){
+  const bg='<rect width="120" height="62" fill="#f3e9c6"/><rect y="48" width="120" height="14" fill="#d8c58a"/><path d="M0 62h120v28H0z" fill="#cfd8dc"/><rect x="12" y="9" width="36" height="28" fill="#bfe3ff" stroke="#5f6f80" stroke-width="2"/><path d="M30 9v28M12 23h36" stroke="#5f6f80" stroke-width="1.5"/><rect x="82" y="14" width="28" height="48" fill="#8d6e63" stroke="#5d4037" stroke-width="2"/><circle cx="105" cy="40" r="2" fill="#ffd54f"/>';
+  const same='<g fill="none" stroke="#16a34a" stroke-width="1.6" stroke-dasharray="4 3"><rect x="9" y="6" width="42" height="34" rx="3"/><rect x="79" y="11" width="34" height="54" rx="3"/></g>';
+  const fg={
+   b:'<ellipse cx="40" cy="78" rx="14" ry="4" fill="#8d6e63" opacity=".7"/><ellipse cx="68" cy="82" rx="10" ry="3" fill="#6d4c41" opacity=".7"/><rect x="50" y="58" width="18" height="22" rx="3" fill="#607d8b"/><path d="M47 58h24" stroke="#37474f" stroke-width="3"/><circle cx="46" cy="76" r="3" fill="#a1887f"/><circle cx="74" cy="72" r="3" fill="#bcaaa4"/><circle cx="36" cy="70" r="2.5" fill="#8d6e63"/>',
+   d:'<ellipse cx="58" cy="80" rx="30" ry="6" fill="#90caf9" opacity=".6"/><circle cx="52" cy="46" r="6" fill="#ffcc80"/><rect x="46" y="52" width="12" height="20" rx="3" fill="#1d6fb8"/><path d="M58 56l20 18" stroke="#8d6e63" stroke-width="2.5"/><path d="M74 72l10 4-4 4z" fill="#78909c"/><path d="M26 66h14l-2 14H28z" fill="#ffb300"/>',
+   a:'<rect x="50" y="58" width="18" height="22" rx="3" fill="#607d8b"/><path d="M47 58h24" stroke="#37474f" stroke-width="3"/><g fill="#fff59d"><path d="M26 72l2 4 4 2-4 2-2 4-2-4-4-2 4-2z"/><path d="M88 78l1.5 3 3 1.5-3 1.5-1.5 3-1.5-3-3-1.5 3-1.5z"/><path d="M40 84l1 2 2 1-2 1-1 2-1-2-2-1 2-1z"/></g><ellipse cx="60" cy="82" rx="36" ry="4" fill="#fff" opacity=".5"/>'
+  }[k];
+  return '<svg viewBox="0 0 120 90" role="img" aria-label="'+k+'">'+bg+same+fg+'</svg>';
+}
+function cornerSvg(){
+  return '<svg viewBox="0 0 170 130" role="img" aria-label="corners"><rect x="35" y="14" width="100" height="84" fill="#eef2f3" stroke="#455a64" stroke-width="2.5"/><path d="M35 98L128 22 132 52z" fill="#0e7c86" opacity=".25"/>'+
+   [[35,14,1],[135,14,2],[135,98,3],[35,98,4]].map(c=>'<circle cx="'+c[0]+'" cy="'+c[1]+'" r="10" fill="'+(c[2]===4?"#0e7c86":"#90a4ae")+'"/><text x="'+c[0]+'" y="'+(c[1]+4)+'" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">'+c[2]+'</text>').join("")+
+   '<circle cx="18" cy="112" r="6" fill="#ffcc80"/><rect x="12" y="118" width="12" height="10" rx="3" fill="#0e7c86"/><rect x="22" y="104" width="9" height="6" rx="1.5" fill="#37474f"/></svg>';
+}
+let GLANG=LS.get("glang")||((navigator.language||"en").slice(0,2)),GD={s:null,kind:null,go:null};
+if(!GT[GLANG])GLANG="en";
+function guideRender(){
+  const L=GT[GLANG],i=GD.s;
+  $("#gdt").textContent=L.title;
+  $("#gdl").innerHTML=Object.keys(GT).map(k=>'<button type="button" data-l="'+k+'" aria-pressed="'+(k===GLANG)+'">'+GT[k].name+'</button>').join("");
+  let h="";
+  if(i!=null)h+='<div class="gdst" style="background:'+GC["bda"[i]]+'">'+L.st[i]+'</div>';
+  h+='<div class="gdsc">'+["b","d","a"].map((k,j)=>'<figure'+(i===j?' class="cur"':'')+'><div style="border-color:'+GC[k]+'">'+scene(k)+'</div><figcaption style="color:'+GC[k]+'">'+STG[j]+'</figcaption></figure>').join("")+'</div><p class="gdsm">'+L.same+'</p>';
+  h+='<div class="gdco">'+cornerSvg()+'<p>'+L.corner+'</p></div><ol class="gdru">'+L.rules.map(r=>'<li>'+r+'</li>').join("")+'</ol>';
+  $("#gdb").innerHTML=h;$("#gdb").dir=GLANG==="ar"?"rtl":"ltr";
+  $("#gdgo").textContent=GD.kind==="cam"?L.cam:GD.kind==="gal"?L.gal:L.ok;$("#gdsk").textContent=L.skip;
+  $("#gdskip").parentElement.style.display=GD.kind?"flex":"none";
+}
+function guide(s,kind,go){
+  if(kind&&(LS.get("gskip")||0)>Date.now()){go&&go();return}
+  GD={s,kind,go};$("#gdskip").checked=false;guideRender();$("#gd").classList.add("on");
+}
+$("#gdl").onclick=e=>{const b=e.target.closest("button");if(!b)return;GLANG=b.dataset.l;LS.set("glang",GLANG);guideRender()};
+$("#gdx").onclick=()=>$("#gd").classList.remove("on");
+$("#gdgo").onclick=()=>{const g=GD.go;if($("#gdskip").checked)LS.set("gskip",Date.now()+3600000);$("#gd").classList.remove("on");g&&g()};
 /* ================= photo rotation ================= */
 async function rotUrl(ph){
   const rot=rotOf(ph);if(!rot)return ph.url;
@@ -1086,16 +1208,19 @@ addEventListener("resize",()=>renderBnav());
 (async function boot(){
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   LS.del("sess");
-  const mj=location.hash.match(/^#join=(.+)$/);
-  if(mj){try{const j=JSON.parse(atob(mj[1]));CFG={...CFG,fb:j.f,ak:j.a||CFG.ak,sc:j.s,key:j.k,...(j.i?{idt:j.i}:{}),...(j.t?{tok:j.t}:{})};LS.set("cfg",CFG);history.replaceState(null,"",location.pathname+location.search);signOutLocal();await tlLogin(j.c);if(ROLE)return}catch(e){}}
-  const mc=location.hash.match(/^#cfg=(.+)$/);
-  if(mc){try{const j=JSON.parse(atob(mc[1]));CFG={...CFG,fb:j.f,ak:j.a||CFG.ak,sc:j.s,key:j.k,...(j.i?{idt:j.i}:{}),...(j.t?{tok:j.t}:{})};LS.set("cfg",CFG);signOutLocal();history.replaceState(null,"",location.pathname+location.search);setTimeout(()=>toast("Connection save ho gaya ✓ Ab apne email aur password se login karo.",6000),400)}catch(e){}}
+  const mh=location.hash.match(/^#(join|cfg)=(.+)$/);
+  if(mh){try{
+    const j=JSON.parse(atob(mh[2]));CFG={...CFG,fb:j.f,ak:j.a||CFG.ak,sc:j.s,key:j.k,...(j.i?{idt:j.i}:{}),...(j.t?{tok:j.t}:{})};LS.set("cfg",CFG);
+    signOutLocal();if(mh[1]==="join"||j.m)LS.set("tlonly",true);else LS.del("tlonly");
+    history.replaceState(null,"",location.pathname+location.search);
+    setTimeout(()=>toast(LS.get("tlonly")?"Apna school code daalo.":"Connection save ho gaya ✓ Ab apne email aur password se login karo.",6000),400);
+  }catch(e){}}
   if(AUTH&&cfgOk()){
     try{
       let r;
       try{r=await loadRole();LS.set("role",r)}catch(e){if(/^Permission|Session khatam/.test(e.message))throw e;r=LS.get("role")}
       if(!r)throw new Error("no role");
-      if(r.r==="tl"){ROLE="tl";await openSchool(r.sid);go("photos");pump();return}
+      if(r.r==="tl"){ROLE="tl";await openSchool(r.sid);loadLowData();go("photos");pump();return}
       applyRole(r);await afterAdmin();return;
     }catch(e){ROLE=null;S=null;if(/^Permission|Session khatam|no role/.test(e.message))signOutLocal()}
   }
