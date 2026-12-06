@@ -157,6 +157,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 .cgno{aspect-ratio:4/3;display:grid;place-items:center;color:var(--mut)}.cgx{font-size:13.5px;line-height:1.55;margin:8px 0 0}.exs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.exs img{width:100%;aspect-ratio:4/3;object-fit:contain;border-radius:8px;border:2px solid;background:var(--line);display:block}.cgfs.ax{grid-template-columns:1fr}.ax img{max-height:70vh;object-fit:contain;background:var(--line)}
 .lgrow{display:flex;align-items:center;justify-content:center;gap:18px;background:#fff;border-radius:12px;padding:10px 12px;margin-bottom:14px}.lgrow img{height:54px;width:auto;max-width:44%;object-fit:contain}
 #conn{display:none}#conn.show{display:block}body.out #sync{display:none}
+#bl{position:fixed;inset:0;background:var(--bg);z-index:95;display:none;align-items:center;justify-content:center;padding:20px}#bl.on{display:flex}.blc{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:22px;max-width:360px;width:100%;text-align:center}
 </style>
 </head>
 <body class="out">
@@ -175,6 +176,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
     <h3 style="margin-top:22px">Team Leader</h3>
     <label>School code<input type="text" id="tlc" autocapitalize="characters" placeholder="e.g. K7M2QXPA"></label>
     <button class="go alt" id="tlb">Open my school</button>
+    <button class="ghost hide" id="bioBtn" type="button" style="margin-top:8px;width:100%">🔐 Fingerprint / face / screen lock se kholo</button>
     <div id="swrow" class="note" style="margin-top:16px"><button class="ghost" id="swadmin" type="button">Main admin hun</button></div>
   </div>
   <details class="card" id="conn"><summary>Connection setup (sirf developer)</summary>
@@ -244,6 +246,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
   <div id="gdb"></div>
   <div class="gdf"><label class="chk" style="margin:0;font-size:12.5px"><input type="checkbox" id="gdskip"><span id="gdsk"></span></label><button class="go" id="gdgo" type="button"></button></div>
 </div></div>
+<div id="bl" role="dialog" aria-modal="true"><div class="blc"><h2>🔒 App locked hai</h2><p class="note">Fingerprint, face ya phone ke screen lock se kholo.</p><button class="go" id="blb" type="button">🔐 Unlock</button><p><button class="ghost" id="blc" type="button">Code se login karo</button></p></div></div>
 <div id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -743,7 +746,7 @@ function renderMenu(){
     if(S){mh(S.name||"School");mi("📷  Photos","photos");mi("👁  Report preview","prev");mi("⚙  School setup","setup")}
     mh("System");mi("🧩  Guide examples","examples");if(ISDEV||PERM.logos)mi("🖼  Logos","logos");
     if(ISDEV){mi("👥  Admins","admins");mi("🔌  Connection & Account","sys")}else mi("🔑  My account","sys");
-  }else if(ROLE==="tl"){mh(S?S.name:"My school");mi("📷  Photos","photos");mi("📖  Photo guide",null,()=>{closeMenu();guide(null,null,null)})}
+  }else if(ROLE==="tl"){mh(S?S.name:"My school");mi("📷  Photos","photos");mi("📖  Photo guide",null,()=>{closeMenu();guide(null,null,null)});if(BIO_OK)mi(bioOn()?"🔓  Fingerprint / face unlock band karo":"🔐  Fingerprint / face unlock chalu karo",null,()=>{closeMenu();bioToggle()})}
   mh("");mi("↻  Sync now",null,syncNow);mi("⎋  Logout",null,logout);
 }
 
@@ -774,7 +777,7 @@ function applyRole(r){
 }
 function signOutLocal(){AUTH=null;LS.del("auth");SS.del("auth");LS.del("sess");LS.del("role")}
 function renderLogin(){
-  document.body.classList.toggle("tlonly",!!LS.get("tlonly"));
+  document.body.classList.toggle("tlonly",!!LS.get("tlonly"));$("#bioBtn").classList.toggle("hide",!bioOn());
   $("#c_fb").value=CFG.fb||"";$("#c_ak").value=CFG.ak||"";$("#c_sc").value=CFG.sc||"";$("#c_key").value=CFG.key||"";
   
 }
@@ -815,7 +818,7 @@ async function tlLogin(code){
     setAuth(await authCall("signInWithPassword",{email:tlEmail(code),password:tlPass(code),returnSecureToken:true}));
     const r=await loadRole();
     if(!r||r.r!=="tl"||!r.sid){signOutLocal();return toast("Ye code ab chalu nahi hai.")}
-    LS.set("role",r);ROLE="tl";saveAuth();await openSchool(r.sid);loadLowData();go("photos");pump();
+    LS.set("role",r);ROLE="tl";CUR_CODE=code;saveAuth();await openSchool(r.sid);loadLowData();go("photos");pump();
   }catch(e){ROLE=null;signOutLocal();toast(/Email ya password galat/.test(e.message)?"Code galat hai.":e.message)}
 }
 $("#tlb").onclick=()=>tlLogin();
@@ -1307,6 +1310,42 @@ $("#bnav").onclick=async e=>{
 addEventListener("resize",()=>renderBnav());
 
 /* ================= boot ================= */
+/* ================= TL fingerprint / face / screen-lock unlock ================= */
+let CUR_CODE="",BIO_OK=false;
+const bioGet=()=>LS.get("bio"),bioOn=()=>!!(bioGet()&&bioGet().cid&&bioGet().code);
+const b2s=b=>btoa(String.fromCharCode(...new Uint8Array(b))),s2b=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const rndB=n=>crypto.getRandomValues(new Uint8Array(n));
+try{(window.PublicKeyCredential&&PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable?PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable():Promise.resolve(false)).then(v=>{BIO_OK=!!v;if(ROLE==="tl")renderMenu()}).catch(()=>{})}catch(e){}
+async function bioAuth(){
+  const b=bioGet();if(!b)throw new Error("no bio");
+  await navigator.credentials.get({publicKey:{challenge:rndB(32),rpId:location.hostname,allowCredentials:[{type:"public-key",id:s2b(b.cid),transports:["internal"]}],userVerification:"required",timeout:60000}});
+}
+async function bioToggle(){
+  if(bioOn()){LS.del("bio");toast("Fingerprint / face unlock band ho gaya.");renderMenu();return}
+  const code=(S&&S.code)||CUR_CODE;if(!code)return toast("Pehle ek baar school code se login karo.");
+  try{
+    const c=await navigator.credentials.create({publicKey:{challenge:rndB(32),rp:{name:"Deep Cleaning Reports",id:location.hostname},user:{id:rndB(16),name:"tl-"+code,displayName:"Team Leader "+code},pubKeyCredParams:[{type:"public-key",alg:-7},{type:"public-key",alg:-257}],authenticatorSelection:{authenticatorAttachment:"platform",userVerification:"required",residentKey:"discouraged"},timeout:60000,attestation:"none"}});
+    LS.set("bio",{cid:b2s(c.rawId),code});toast("Unlock chalu ho gaya ✓ Ab fingerprint / face / screen lock se khol sakte ho.",5000);renderMenu();
+  }catch(e){toast("Unlock chalu nahi hua. Phone me fingerprint / face / screen lock lagana zaruri hai.",6000)}
+}
+let bioLocked=false;
+function bioGate(){
+  bioLocked=true;const o=$("#bl");o.classList.add("on");
+  return new Promise(res=>{
+    const fin=v=>{bioLocked=false;o.classList.remove("on");res(v)};
+    const tryU=async quiet=>{try{await bioAuth();fin(true)}catch(e){if(!quiet)toast("Unlock nahi hua. Dobara try karo.")}};
+    $("#blb").onclick=()=>tryU(false);$("#blc").onclick=()=>fin(false);tryU(true);
+  });
+}
+$("#bioBtn").onclick=async()=>{
+  try{await bioAuth()}catch(e){return toast("Unlock nahi hua. Dobara try karo.")}
+  await tlLogin(bioGet().code);
+  if(ROLE!=="tl")toast("Login nahi hua. Agar admin ne code badal diya hai to naya code daalo.",6000);
+};
+let _hid=0;document.addEventListener("visibilitychange",async()=>{
+  if(document.hidden){_hid=Date.now();return}
+  if(ROLE==="tl"&&bioOn()&&!bioLocked&&_hid&&Date.now()-_hid>120000){if(!(await bioGate())){logout()}}
+});
 (async function boot(){
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   LS.del("sess");
@@ -1322,7 +1361,7 @@ addEventListener("resize",()=>renderBnav());
       let r;
       try{r=await loadRole();LS.set("role",r)}catch(e){if(/^Permission|Session khatam/.test(e.message))throw e;r=LS.get("role")}
       if(!r)throw new Error("no role");
-      if(r.r==="tl"){ROLE="tl";await openSchool(r.sid);loadLowData();go("photos");pump();return}
+      if(r.r==="tl"){if(bioOn()&&!(await bioGate())){ROLE=null;signOutLocal();go("login");return}ROLE="tl";await openSchool(r.sid);loadLowData();go("photos");pump();return}
       applyRole(r);await afterAdmin();return;
     }catch(e){ROLE=null;S=null;if(/^Permission|Session khatam|no role/.test(e.message))signOutLocal()}
   }
