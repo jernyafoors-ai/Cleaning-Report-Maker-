@@ -150,6 +150,13 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 .lbb{display:flex;gap:8px;justify-content:center;padding:8px 10px calc(10px + env(safe-area-inset-bottom,0px))}
 .tools{position:sticky;top:calc(54px + env(safe-area-inset-top,0px));z-index:5;background:var(--bg);padding:8px 0;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .tools select{width:auto;margin:0}
+#cg{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;align-items:flex-end;justify-content:center}#cg.on{display:flex}
+.cgbox{background:var(--card);color:var(--ink);width:100%;max-width:760px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:14px 14px 24px}
+.cgh{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}.cgh b{font-size:16px}.cgh button{border:0;background:transparent;color:var(--ink);font-size:22px;cursor:pointer}
+.cgru{padding-left:20px;margin:6px 0 12px;font-size:14px;line-height:1.55}
+.cgc{border:1px solid var(--line);border-radius:12px;padding:10px;margin:10px 0}.cgt{font-weight:700;margin-bottom:8px}.cgt span{font-weight:400;font-size:12.5px;color:var(--mut)}
+.cgfs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.cgfs figure{margin:0}.cgfs figure>div{border:2px solid;border-radius:8px;overflow:hidden}.cgfs svg{display:block;width:100%;height:auto}.cgfs figcaption{font-size:11px;font-weight:700;margin-top:3px;text-align:center}
+.cgc ul{padding-left:18px;margin:8px 0 0;font-size:13.5px;line-height:1.55}
 </style>
 </head>
 <body class="out">
@@ -235,6 +242,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
   <div id="gdb"></div>
   <div class="gdf"><label class="chk" style="margin:0;font-size:12.5px"><input type="checkbox" id="gdskip"><span id="gdsk"></span></label><button class="go" id="gdgo" type="button"></button></div>
 </div></div>
+<div id="cg" role="dialog" aria-modal="true"><div class="cgbox"><div class="cgh"><b>🧼 डीप क्लीन फ़ोटो गाइड — Before / During / After कैसे लें</b><button id="cgx" type="button" aria-label="Close">✕</button></div><div id="cgb"></div></div></div>
 <div id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -732,9 +740,9 @@ function renderMenu(){
   if(ROLE==="admin"){
     mh("Schools");mi("🏫  All schools","dash");mi("➕  New school","new");
     if(S){mh(S.name||"School");mi("📷  Photos","photos");mi("👁  Report preview","prev");mi("⚙  School setup","setup")}
-    mh("System");mi("📖  Photo guide",null,()=>{closeMenu();guide(null,null,null)});if(ISDEV||PERM.logos)mi("🖼  Logos","logos");
+    mh("System");mi("📖  Photo guide",null,()=>{closeMenu();guide(null,null,null)});mi("🧼  सफ़ाई फ़ोटो गाइड",null,()=>{closeMenu();cguide()});if(ISDEV||PERM.logos)mi("🖼  Logos","logos");
     if(ISDEV){mi("👥  Admins","admins");mi("🔌  Connection & Account","sys")}else mi("🔑  My account","sys");
-  }else if(ROLE==="tl"){mh(S?S.name:"My school");mi("📷  Photos","photos");mi("📖  Photo guide",null,()=>{closeMenu();guide(null,null,null)})}
+  }else if(ROLE==="tl"){mh(S?S.name:"My school");mi("📷  Photos","photos");mi("📖  Photo guide",null,()=>{closeMenu();guide(null,null,null)});mi("🧼  सफ़ाई फ़ोटो गाइड",null,()=>{closeMenu();cguide()})}
   mh("");mi("↻  Sync now",null,syncNow);mi("⎋  Logout",null,logout);
 }
 
@@ -1116,6 +1124,52 @@ function guide(s,kind,go){
 $("#gdl").onclick=e=>{const b=e.target.closest("button");if(!b)return;GLANG=b.dataset.l;LS.set("glang",GLANG);guideRender()};
 $("#gdx").onclick=()=>$("#gd").classList.remove("on");
 $("#gdgo").onclick=()=>{const g=GD.go;if($("#gdskip").checked)LS.set("gskip",Date.now()+3600000);$("#gd").classList.remove("on");g&&g()};
+/* ================= safai photo guide (Hindi) ================= */
+const CGBG={
+ win:'<rect width="120" height="90" fill="#cfd8dc"/><rect x="14" y="10" width="92" height="58" fill="#bfe3ff" stroke="#5f6f80" stroke-width="3"/><path d="M60 10v58" stroke="#5f6f80" stroke-width="3"/><rect x="10" y="68" width="100" height="7" fill="#9aa5ad"/>',
+ wall:'<rect width="120" height="90" fill="#f3e9c6"/><rect y="72" width="120" height="18" fill="#cfd8dc"/><rect x="88" y="14" width="22" height="58" fill="#8d6e63"/>',
+ floor:'<rect width="120" height="90" fill="#cfd8dc"/><path d="M0 30h120M0 60h120M40 0v90M80 0v90" stroke="#b0bec5" stroke-width="1.5"/>',
+ basin:'<rect width="120" height="90" fill="#eceff1"/><rect x="22" y="44" width="76" height="28" rx="6" fill="#fff" stroke="#90a4ae" stroke-width="2"/><ellipse cx="60" cy="54" rx="24" ry="7" fill="#e3f2fd" stroke="#90a4ae"/><path d="M60 44V30h12" stroke="#78909c" stroke-width="3" fill="none"/><rect x="30" y="8" width="60" height="18" fill="#cfe9f7" stroke="#90a4ae"/>'
+};
+function cgP(x,y,t){
+  let s='<circle cx="'+x+'" cy="'+y+'" r="4" fill="#ffcc80"/><rect x="'+(x-3)+'" y="'+(y+1.5)+'" width="6" height="3" rx="1" fill="#fff"/><rect x="'+(x-4.5)+'" y="'+(y+5)+'" width="9" height="15" rx="2" fill="#1d6fb8"/><circle cx="'+(x+6)+'" cy="'+(y+13)+'" r="2" fill="#ffd600"/>';
+  if(t==="pad")s+='<rect x="'+(x+6)+'" y="'+(y+14)+'" width="8" height="5" rx="1" fill="#ffb300"/>';
+  if(t==="cloth")s+='<rect x="'+(x+6)+'" y="'+(y+14)+'" width="9" height="6" rx="1" fill="#26c6da"/>';
+  if(t==="mach")s+='<path d="M'+(x+5)+' '+(y+12)+'L'+(x+11)+' '+(y+20)+'" stroke="#546e7a" stroke-width="2"/><rect x="'+(x+7)+'" y="'+(y+19)+'" width="22" height="7" rx="2" fill="#607d8b"/>';
+  return s;
+}
+const CGSP='<g fill="#fff59d"><path d="M26 40l2 5 5 2-5 2-2 5-2-5-5-2 5-2z"/><path d="M88 58l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z"/><path d="M60 24l1 3 3 1-3 1-1 3-1-3-3-1 3-1z"/></g>';
+function cgS(surf,st,zoom,ppl){
+  let g=CGBG[surf];
+  if(st==="b")g+=zoom?'<g fill="#6d4c41" opacity=".8"><ellipse cx="40" cy="46" rx="22" ry="9"/><ellipse cx="82" cy="34" rx="14" ry="7"/><circle cx="62" cy="64" r="8"/></g>':'<g fill="#6d4c41" opacity=".75"><ellipse cx="34" cy="64" rx="8" ry="3"/><ellipse cx="82" cy="58" rx="6" ry="3"/><circle cx="60" cy="72" r="3"/></g>';
+  if(st==="d"){const xs=[18,42,66,90].slice(0,ppl.length);g+='<ellipse cx="60" cy="80" rx="46" ry="6" fill="#90caf9" opacity=".5"/>'+xs.map((x,i)=>cgP(x,(zoom?40:44)+(i%2)*6,ppl[i])).join("")}
+  if(st==="a")g+=CGSP+'<ellipse cx="60" cy="80" rx="46" ry="4" fill="#fff" opacity=".5"/>';
+  if(zoom)g+='<g><circle cx="102" cy="18" r="10" fill="#fff" stroke="#0e7c86" stroke-width="2.5"/><path d="M109 25l7 7" stroke="#0e7c86" stroke-width="3"/><path d="M98 18h8M102 14v8" stroke="#0e7c86" stroke-width="1.8"/></g>';
+  return '<svg viewBox="0 0 120 90">'+g+'</svg>';
+}
+const CGC={b:"#a85a0a",d:"#1d6fb8",a:"#1f8a4c"};
+const CGX=[
+ {t:"🪟 खिड़की (विंडो) — गैप / पट्टी में धूल",s:"win",n:"2 लोग",
+  f:[["b",1,[],"BEFORE · ज़ूम","गैप की गंदगी पर फ़ोन ज़ूम करके फ़ोटो लो — “देखो, ये गंदा है”।"],["d",0,["pad","cloth"],"DURING · दूर से","2 लोग: एक बाहर से शीशा साफ़ करे, एक गैप साफ़ करे। दोनों काम करते हुए दूर से फ़ोटो लो।"],["a",1,[],"AFTER · ज़ूम","उसी गैप पर, उसी ज़ूम में फ़ोटो लो जहाँ Before लिया था।"]]},
+ {t:"🧱 दीवार — दाग / मार्क",s:"wall",n:"3–4 लोग",
+  f:[["b",1,[],"BEFORE · ज़ूम","मार्क पर ज़ूम करके फ़ोटो लो। ज़रूरत हो तो फ़ोन तिरछा करके कैसे भी गंदगी साफ़ दिखाओ।"],["d",0,["pad","pad","cloth"],"DURING · दूर से","2 लोग स्करिंग पैड से पानी के साथ दाग रगड़ें, 1 आदमी कपड़े से पोंछता जाए (3 लोग)। दूर से फ़ोटो लो।"],["a",1,[],"AFTER · ज़ूम","उसी मार्क वाली जगह पर ज़ूम करके फ़ोटो लो।"]]},
+ {t:"⬜ फ़र्श — कोने का मार्क हटाना",s:"floor",n:"3–4 लोग",
+  f:[["b",1,[],"BEFORE · ज़ूम","कोने के मार्क पर ज़ूम करके फ़ोटो लो — “ये मार्क है”।"],["d",0,["pad","pad","cloth","pad"],"DURING · दूर से","उसी पूरे एरिया में 3–4 लोग मार्क हटाने का काम करें। सबको दिखाते हुए दूर से फ़ोटो लो।"],["a",1,[],"AFTER · ज़ूम","उसी जगह पर ज़ूम करके फ़ोटो लो जहाँ मार्क था।"]]},
+ {t:"🧹 फ़र्श पर मशीन — क्लासरूम / बड़ा एरिया",s:"floor",n:"2–4 लोग",
+  f:[["b",0,[],"BEFORE · दूर से","पूरे एरिया की दूर से फ़ोटो — टिश्यू, दाग वगैरह दूर से दिखने चाहिए।"],["d",0,["mach","mach","cloth"],"DURING · दूर से","2–4 लोग मशीन चलाते हुए — उसी एरिया की फ़ोटो लो।"],["a",0,[],"AFTER · दूर से","उसी जगह पर खड़े होकर, वही एरिया, वही एंगल।"]]},
+ {t:"🚰 वॉश बेसिन",s:"basin",n:"3–4 लोग",
+  f:[["b",0,[],"BEFORE · हॉल से","जिस हॉल में बेसिन है, वहीं से दूर से बेसिन की फ़ोटो लो।"],["d",0,["cloth","pad","pad"],"DURING · दूर से","3–4 लोग अलग-अलग काम करें: कोई शीशा साफ़ करे, कोई बेसिन के ऊपर पैड चलाए, कोई अंदर के सफ़ेद बाउल में पैड चलाए।"],["a",0,[],"AFTER · हॉल से","उसी जगह से, वही एंगल — दूर से फ़ोटो लो।"]]}
+];
+const CGR=["हर काम में कम से कम 2 लोग लगाओ — छोटी जगह में 2, बड़ी जगह में 4। एक आदमी से डीप क्लीन नहीं होता।","सब लोग पूरे PPE में काम करें: दस्ताने (ग्लव्स) और मास्क ज़रूर।","ज़ूम वाली फ़ोटो में Before और After एक ही जगह, एक ही ज़ूम की हो।","DURING की फ़ोटो दूर से लो, ताकि लोग और काम साफ़ दिखें।","बड़े एरिया (क्लासरूम) में तीनों फ़ोटो दूर से, एक ही जगह खड़े होकर लो।","टॉयलेट के लिए अलग उदाहरण नहीं है — सब समझते हैं।"];
+function cguide(){
+  let h='<ol class="cgru">'+CGR.map(r=>'<li>'+r+'</li>').join("")+'</ol>';
+  CGX.forEach(x=>{
+    h+='<div class="cgc"><div class="cgt">'+x.t+' <span>'+x.n+'</span></div><div class="cgfs">'+x.f.map((f,i)=>'<figure><div style="border-color:'+CGC["bda"[i]]+'">'+cgS(x.s,f[0],f[1],f[2])+'</div><figcaption style="color:'+CGC["bda"[i]]+'">'+f[3]+'</figcaption></figure>').join("")+'</div><ul>'+x.f.map(f=>'<li><b>'+f[3].split(" ")[0]+':</b> '+f[4]+'</li>').join("")+'</ul></div>';
+  });
+  $("#cgb").innerHTML=h;$("#cg").classList.add("on");
+}
+$("#cgx").onclick=()=>$("#cg").classList.remove("on");
+$("#cg").onclick=e=>{if(e.target.id==="cg")$("#cg").classList.remove("on")};
 /* ================= photo rotation ================= */
 async function rotUrl(ph){
   const rot=rotOf(ph);if(!rot)return ph.url;
