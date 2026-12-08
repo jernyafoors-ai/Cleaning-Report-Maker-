@@ -1210,26 +1210,37 @@ async function renderExamples(){
     v.append(c);
   });
 }
-function renderExForm(E){
+function renderExForm(E0){
   const v=$("#v-examples");v.innerHTML="";
-  const c=el("div",{className:"card"}),ti=el("input",{type:"text",maxLength:120,placeholder:"Example ka naam (jaise Window gap)",value:E.t||""}),tx=el("textarea",{rows:6,style:"width:100%;display:block",maxLength:2000,placeholder:"Team leader ko kya karna hai, yaha likho…",value:E.x||""}),sl=el("div",{className:"exs"});
-  ["b","d","a"].forEach((k,j)=>{
-    const w=el("div"),im=el("img",{alt:"",style:"border-color:"+CGC[k]}),fi=el("input",{type:"file",accept:"image/*",className:"hide"}),bt=el("button",{className:"ghost",type:"button",textContent:STG[j]+" photo",style:"width:100%;margin-top:6px"});
-    const rm=el("button",{className:"ghost bad",type:"button",textContent:"Photo hatao",style:"width:100%;margin-top:6px"});rm.onclick=()=>{E[k]=null;sh()};const sh=()=>{rm.style.display=E[k]?"":"none";im.src=E[k]?E[k].url:"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 3'%3E%3C/svg%3E"};sh();
-    bt.onclick=()=>fi.click();
-    fi.onchange=async()=>{const f=fi.files[0];if(!f)return;try{E[k]=await shrink(f,800);sh()}catch(e){toast("Photo khul nahi payi.")}};
-    w.append(im,bt,rm,fi);sl.append(w);
-  });
-  const sv=el("button",{className:"go",type:"button",textContent:"Save"}),cn=el("button",{className:"ghost",type:"button",textContent:"Cancel"});
+  const isEdit=!!E0.id,blocks=[],wrap=el("div");
+  const mk=E=>{
+    const c=el("div",{className:"card"}),ti=el("input",{type:"text",maxLength:120,placeholder:"Example ka naam (jaise Window gap)",value:E.t||""}),tx=el("textarea",{rows:5,style:"width:100%;display:block",maxLength:2000,placeholder:"Team leader ko kya karna hai, yaha likho…",value:E.x||""}),sl=el("div",{className:"exs"});
+    ["b","d","a"].forEach((k,j)=>{
+      const w=el("div"),im=el("img",{alt:"",style:"border-color:"+CGC[k]}),fi=el("input",{type:"file",accept:"image/*",className:"hide"}),bt=el("button",{className:"ghost",type:"button",textContent:STG[j]+" photo",style:"width:100%;margin-top:6px"});
+      const rm=el("button",{className:"ghost bad",type:"button",textContent:"Photo hatao",style:"width:100%;margin-top:6px"});rm.onclick=()=>{E[k]=null;sh()};
+      const sh=()=>{rm.style.display=E[k]?"":"none";im.src=E[k]?E[k].url:"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 4 3'%3E%3C/svg%3E"};sh();
+      bt.onclick=()=>fi.click();
+      fi.onchange=async()=>{const f=fi.files[0];if(!f)return;try{E[k]=await shrink(f,800);sh()}catch(e){toast("Photo khul nahi payi.")}};
+      w.append(im,bt,rm,fi);sl.append(w);
+    });
+    const b={E,ti,tx};c.append(el("h2",{textContent:isEdit?"Edit example":"New example"}),el("label",{},"Naam",ti),el("label",{},"Guidance",tx),el("p",{className:"note",textContent:"Photos (Before / During / After) — jitni chahiye utni dalo."}),sl);
+    if(blocks.length){const rb=el("button",{className:"ghost bad",type:"button",textContent:"Ye example hatao",style:"margin-top:10px"});rb.onclick=()=>{c.remove();blocks.splice(blocks.indexOf(b),1)};c.append(rb)}
+    blocks.push(b);wrap.append(c);return c;
+  };
+  mk(E0);v.append(wrap);
+  const bar=el("div",{className:"card"}),sv=el("button",{className:"go",type:"button",textContent:"Save"}),cn=el("button",{className:"ghost",type:"button",textContent:"Cancel"}),rw=el("div",{className:"rowb"});
+  if(!isEdit){const more=el("button",{className:"ghost",type:"button",textContent:"+ Aur example jodo",style:"width:100%;margin-bottom:10px"});more.onclick=()=>{const c=mk({t:"",x:"",b:null,d:null,a:null});c.scrollIntoView({behavior:"smooth",block:"start"})};bar.append(more)}
+  rw.append(sv,cn);bar.append(rw);v.append(bar);
   cn.onclick=renderExamples;
   sv.onclick=async()=>{
-    const t=ti.value.trim();if(!t)return toast("Example ka naam likho.");
-    const d={t,x:tx.value.trim(),o:E.o||Date.now()};["b","d","a"].forEach(k=>{if(E[k])d[k]={url:E[k].url,w:E[k].w,h:E[k].h}});
-    sv.disabled=true;
-    try{await dbPutR("config/examples/"+(E.id||"e"+Date.now().toString(36)),d);await bumpEx();toast("Example save ho gaya ✓");renderExamples()}catch(e){sv.disabled=false;toast("Save nahi hua: "+e.message)}
+    const items=blocks.filter(b=>b.ti.value.trim()||b.tx.value.trim()||b.E.b||b.E.d||b.E.a);
+    if(!items.length||items.some(b=>!b.ti.value.trim()))return toast("Example ka naam likho.");
+    sv.disabled=true;const t0=Date.now();
+    try{
+      for(let i=0;i<items.length;i++){const b=items[i],E=b.E,d={t:b.ti.value.trim(),x:b.tx.value.trim(),o:E.o||t0+i};["b","d","a"].forEach(k=>{if(E[k])d[k]={url:E[k].url,w:E[k].w,h:E[k].h}});await dbPutR("config/examples/"+(E.id||"e"+(t0+i).toString(36)),d)}
+      await bumpEx();toast("Example save ho gaya ✓");renderExamples();
+    }catch(e){sv.disabled=false;toast("Save nahi hua: "+e.message)}
   };
-  c.append(el("h2",{textContent:E.id?"Edit example":"New example"}),el("label",{},"Naam",ti),el("label",{},"Guidance",tx),el("p",{className:"note",textContent:"Photos (Before / During / After) — jitni chahiye utni dalo."}),sl,el("div",{className:"rowb",style:"margin-top:12px"},sv,cn));
-  v.append(c);
 }
 function guideRender(){
   const L=GT[GLANG],i=GD.s;
@@ -1442,7 +1453,26 @@ const I18N={
 "Gallery":["Gallery","المعرض","गैलरी","ग्यालरी","গ্যালারি","கேலரி"],
 "Photos load ho rahi hain…":["Loading photos…","جارٍ تحميل الصور…","फ़ोटो लोड हो रही हैं…","फोटो लोड हुँदैछन्…","ছবি লোড হচ্ছে…","படங்கள் ஏற்றப்படுகின்றன…"],
 "Pending uploads retry karo":["Retry pending uploads","أعد محاولة الرفع المعلّق","पेंडिंग अपलोड दोबारा करें","बाँकी अपलोड फेरि प्रयास गर्नुहोस्","অপেক্ষমান আপলোড আবার চেষ্টা করুন","நிலுவை பதிவேற்றங்களை மீண்டும் முயற்சி"],
-"Photo cache saaf karo":["Clear photo cache","مسح ذاكرة الصور المؤقتة","फ़ोटो कैश साफ़ करें","फोटो क्यास सफा गर्नुहोस्","ফটো ক্যাশ পরিষ্কার করুন","புகைப்பட தற்காலிக சேமிப்பை அழி"]
+"Photo cache saaf karo":["Clear photo cache","مسح ذاكرة الصور المؤقتة","फ़ोटो कैश साफ़ करें","फोटो क्यास सफा गर्नुहोस्","ফটো ক্যাশ পরিষ্কার করুন","புகைப்பட தற்காலிக சேமிப்பை அழி"],
+"Naam":["Name","الاسم","नाम","नाम","নাম","பெயர்"],
+"Guidance":["Guidance","الإرشادات","गाइडेंस","मार्गदर्शन","নির্দেশনা","வழிகாட்டுதல்"],
+"Example ka naam (jaise Window gap)":["Example name (e.g. Window gap)","اسم المثال (مثل: فتحة النافذة)","उदाहरण का नाम (जैसे विंडो गैप)","उदाहरणको नाम (जस्तै झ्यालको खाल्डो)","উদাহরণের নাম (যেমন জানালার ফাঁক)","எடுத்துக்காட்டின் பெயர் (எ.கா. ஜன்னல் இடைவெளி)"],
+"Team leader ko kya karna hai, yaha likho…":["Write here what the team leader should do…","اكتب هنا ما يجب على قائد الفريق فعله…","टीम लीडर को क्या करना है, यहाँ लिखें…","टोली नेताले के गर्ने हो, यहाँ लेख्नुहोस्…","টিম লিডারকে কী করতে হবে, এখানে লিখুন…","டீம் லீடர் என்ன செய்ய வேண்டும் என்பதை இங்கே எழுதவும்…"],
+"Photos (Before / During / After) — jitni chahiye utni dalo.":["Photos (Before / During / After) — add as many as you need.","الصور (قبل / أثناء / بعد) — أضف ما تحتاجه.","फ़ोटो (Before / During / After) — जितनी चाहिए उतनी डालें।","फोटो (Before / During / After) — जति चाहिन्छ उति राख्नुहोस्।","ছবি (Before / During / After) — যতগুলো দরকার দিন।","படங்கள் (Before / During / After) — தேவையான அளவு சேர்க்கவும்."],
+"BEFORE photo":["BEFORE photo","صورة قبل","BEFORE फ़ोटो","BEFORE फोटो","BEFORE ছবি","BEFORE படம்"],
+"DURING photo":["DURING photo","صورة أثناء","DURING फ़ोटो","DURING फोटो","DURING ছবি","DURING படம்"],
+"AFTER photo":["AFTER photo","صورة بعد","AFTER फ़ोटो","AFTER फोटो","AFTER ছবি","AFTER படம்"],
+"New example":["New example","مثال جديد","नया उदाहरण","नयाँ उदाहरण","নতুন উদাহরণ","புதிய எடுத்துக்காட்டு"],
+"+ New example":["+ New example","+ مثال جديد","+ नया उदाहरण","+ नयाँ उदाहरण","+ নতুন উদাহরণ","+ புதிய எடுத்துக்காட்டு"],
+"Edit example":["Edit example","تعديل المثال","उदाहरण एडिट करें","उदाहरण सम्पादन","উদাহরণ সম্পাদনা","எடுத்துக்காட்டைத் திருத்து"],
+"+ Aur example jodo":["+ Add another example","+ إضافة مثال آخر","+ एक और उदाहरण जोड़ें","+ अर्को उदाहरण थप्नुहोस्","+ আরও একটি উদাহরণ যোগ করুন","+ மற்றொரு எடுத்துக்காட்டைச் சேர்"],
+"Ye example hatao":["Remove this example","إزالة هذا المثال","यह उदाहरण हटाएँ","यो उदाहरण हटाउनुहोस्","এই উদাহরণ সরান","இந்த எடுத்துக்காட்டை நீக்கு"],
+"Yaha apni photo aur guidance likho. Team leader ko ye Photo guide me dikhega.":["Add your photos and guidance here. Team leaders will see it in the Photo guide.","أضف صورك وإرشاداتك هنا. سيراها قادة الفرق في دليل التصوير.","यहाँ अपनी फ़ोटो और गाइडेंस लिखें। टीम लीडर को ये Photo guide में दिखेगा।","यहाँ आफ्ना फोटो र मार्गदर्शन राख्नुहोस्। टोली नेतालाई Photo guide मा देखिन्छ।","এখানে আপনার ছবি ও নির্দেশনা লিখুন। টিম লিডার এটি Photo guide-এ দেখবেন।","இங்கே உங்கள் படங்கள் மற்றும் வழிகாட்டுதலைச் சேர்க்கவும். டீம் லீடர் இதை Photo guide-இல் பார்ப்பார்."],
+"Abhi koi example nahi hai.":["No examples yet.","لا توجد أمثلة بعد.","अभी कोई उदाहरण नहीं है।","अहिलेसम्म कुनै उदाहरण छैन।","এখনো কোনো উদাহরণ নেই।","இன்னும் எடுத்துக்காட்டுகள் இல்லை."],
+"Example ka naam likho.":["Enter the example name.","أدخل اسم المثال.","उदाहरण का नाम लिखें।","उदाहरणको नाम लेख्नुहोस्।","উদাহরণের নাম লিখুন।","எடுத்துக்காட்டின் பெயரை உள்ளிடவும்."],
+"Example save ho gaya ✓":["Example saved ✓","تم حفظ المثال ✓","उदाहरण सेव हो गया ✓","उदाहरण सुरक्षित भयो ✓","উদাহরণ সংরক্ষিত হয়েছে ✓","எடுத்துக்காட்டு சேமிக்கப்பட்டது ✓"],
+"Delete ho gaya.":["Deleted.","تم الحذف.","डिलीट हो गया।","मेटियो।","মুছে ফেলা হয়েছে।","நீக்கப்பட்டது."],
+"Photo khul nahi payi.":["Could not open the photo.","تعذّر فتح الصورة.","फ़ोटो खुल नहीं पाई।","फोटो खुल्न सकेन।","ছবি খোলা যায়নি।","படத்தைத் திறக்க முடியவில்லை."]
 };
 function tr(s){
   if(LANG==="hg")return s;
