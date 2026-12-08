@@ -167,6 +167,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 [dir=rtl] .drawer{left:auto;right:0;border-right:0;border-left:1px solid var(--line);transform:translateX(100%)}[dir=rtl] .drawer.open{transform:none}[dir=rtl] .pg{direction:ltr}
 @media (min-width:1000px){[dir=rtl] .drawer{transform:none}[dir=rtl] .top{left:0;right:280px}[dir=rtl] main{margin-left:0;margin-right:280px}[dir=rtl] body.out .top{right:0}[dir=rtl] body.out main{margin-right:0}}
 #ph-head:empty{display:none}
+#pm,#pr{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:97;display:none;align-items:center;justify-content:center;padding:20px}#pm.on,#pr.on{display:flex}
 </style>
 </head>
 <body class="out">
@@ -258,6 +259,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 <div id="bl" role="dialog" aria-modal="true"><div class="blc"><h2>🔒 App locked hai</h2><p class="note">Fingerprint, face ya phone ke screen lock se kholo.</p><button class="go" id="blb" type="button">🔐 Unlock</button><p><button class="ghost" id="blc" type="button">Code se login karo</button></p></div></div>
 <div id="ld" aria-hidden="true"><div class="ldb"><img src="data:image/png;base64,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" alt=""></div><span>Load ho raha hai…</span></div>
 <div id="bq" role="dialog" aria-modal="true"><div class="blc"><h2>🔐 Fingerprint / face unlock chalu karein?</h2><p class="note">Agli baar code dalne ki zarurat nahi padegi. Phone ka fingerprint, face ya screen lock use hoga.</p><button class="go" id="bqy" type="button">Chalu karo</button><p><button class="ghost" id="bqn" type="button">Baad me</button></p></div></div>
+<div id="pm" role="dialog" aria-modal="true"><div class="blc"><h2>🔒 Permission chahiye</h2><p class="note" id="pmt"></p><button class="go" id="pmy" type="button">Permission maango</button><p><button class="ghost" id="pmn" type="button">Cancel</button></p></div></div>
+<div id="pr" role="dialog" aria-modal="true"><div class="blc"><h2>🔔 Edit permission request</h2><p class="note" id="prt"></p><button class="go" id="pry" type="button">Allow (30 min)</button><p><button class="ghost" id="prn" type="button">Deny</button></p></div></div>
 <div id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -301,7 +304,7 @@ async function token(){
   AUTH={...AUTH,id:j.id_token,rt:j.refresh_token||AUTH.rt,exp:Date.now()+Math.max(60,(+j.expires_in||3600)-120)*1000};saveAuth();return AUTH.id;
 }
 const fbu=p=>CFG.fb.replace(/\/+$/,"")+"/"+p+".json";
-async function fb(method,path,body){if(method!=="GET"&&/^(index|schools)/.test(path))IDXT=0;
+async function fb(method,path,body){if(method!=="GET"&&/^(index|schools)/.test(path))IDXT=0;if(method!=="GET")await editGate(path);
   const t=AUTH?await token():null;
   const r=await fetch(fbu(path)+(t?"?auth="+encodeURIComponent(t):""),{method,headers:body!==undefined?{"Content-Type":"application/json"}:undefined,body:body!==undefined?JSON.stringify(body):undefined});
   if(!r.ok)throw new Error(r.status===401||r.status===403?"Permission nahi hai (login ya haq check karo).":"Database error "+r.status);
@@ -710,7 +713,7 @@ async function openSchool(sid){
     else{d=await dbGetR("schools/"+sid);if(d){if(d.ver==null){d.ver=Date.now();await fb("PUT",`schools/${sid}/ver`,d.ver)}await lput("kv","school:"+sid,d)}}
   }catch(e){d=cached;if(!d)throw e;toast("Offline: pichli saved list dikh rahi hai.")}
   if(!d)throw new Error("School nahi mila");
-  S={id:sid,...DEFS,ver:d.ver||0};Object.keys(DEFS).forEach(k=>{if(d[k]!=null)S[k]=d[k]});
+  S={id:sid,...DEFS,ver:d.ver||0};S.own=d.own||"";S.ownn=d.ownn||"";Object.keys(DEFS).forEach(k=>{if(d[k]!=null)S[k]=d[k]});
   await applyActs(d);lastSig=JSON.stringify(d.acts||{});
 }
 async function refresh(){
@@ -721,7 +724,7 @@ async function refresh(){
     const d=await dbGetR("schools/"+S.id);
     if(!d){if(ROLE==="tl"){toast("Ye school hata diya gaya hai.");logout()}return}
     if(d.ver==null){d.ver=Date.now();await fb("PUT",`schools/${S.id}/ver`,d.ver)}
-    S.ver=d.ver;await lput("kv","school:"+S.id,d);
+    S.ver=d.ver;S.own=d.own||"";S.ownn=d.ownn||"";if(S.own)OWNC[S.id]=S.own;await lput("kv","school:"+S.id,d);
     const sig=JSON.stringify(d.acts||{}),editing=cur==="setup"&&$("#v-setup").contains(document.activeElement);
     if(sig!==lastSig&&!editing){lastSig=sig;await applyActs(d);if(cur==="photos")renderPhotos();if(cur==="setup")renderSetupActs()}
     if(!editing)Object.keys(DEFS).forEach(k=>{if(d[k]!=null&&k!=="code")S[k]=d[k]});
@@ -745,7 +748,7 @@ function go(v){
   VIEWS.forEach(x=>$("#v-"+x).classList.toggle("on",x===v));
   $("#tbt").textContent=(S&&["photos","prev","setup"].includes(v)?S.name+" — ":"")+(v==="sys"&&!ISDEV?"My account":TITLES[v]);
   renderMenu();renderBnav();closeMenu();window.scrollTo(0,0);
-  ({dash:loadDash,new:renderNew,photos:renderPhotos,prev:showPrev,setup:renderSetup,logos:renderLogos,sys:renderSys,admins:renderAdmins,examples:renderExamples,login:renderLogin}[v]||(()=>{}))();
+  ({dash:loadDash,new:renderNew,photos:renderPhotos,prev:showPrev,setup:()=>{renderSetup();ownBar()},logos:renderLogos,sys:renderSys,admins:renderAdmins,examples:renderExamples,login:renderLogin}[v]||(()=>{}))();
   updBadge();
 }
 function renderMenu(){
@@ -834,7 +837,7 @@ async function tlLogin(code){
   }catch(e){ROLE=null;signOutLocal();toast(/Email ya password galat/.test(e.message)?"Code galat hai.":e.message)}
 }
 $("#tlb").onclick=()=>tlLogin();
-function logout(){ROLE=null;ISDEV=false;PERM={};AID=null;S=null;acts=[];signOutLocal();closeMenu();go("login")}
+async function logout(){try{await Promise.race([revokeGrants(),new Promise(r=>setTimeout(r,2500))])}catch(e){}ROLE=null;ISDEV=false;PERM={};AID=null;S=null;acts=[];signOutLocal();closeMenu();go("login")}
 function joinLink(){return location.origin+location.pathname+"#cfg="+btoa(JSON.stringify({f:CFG.fb,a:CFG.ak,s:CFG.sc,k:CFG.key,i:CFG.idt,t:CFG.tok,m:"tl"}))}
 
 /* ================= admin: dashboard + new school ================= */
@@ -880,7 +883,7 @@ $("#n_go").onclick=async()=>{
     else names=$$("#n_list input:checked").map(i=>i.value);
     const sid="s"+uid(),code=genCode(),ao={};names.forEach((n,i)=>{ao["a_"+uid()+i]={name:n,ord:(i+1)*10}});
     const tl=await makeTL(code);
-    IDXT=0;await dbPutR("schools/"+sid,{...DEFS,...extra,name,fc,code,tluid:tl,created:Date.now(),ver:Date.now(),acts:ao});
+    IDXT=0;await dbPutR("schools/"+sid,{...DEFS,...extra,name,fc,code,tluid:tl,own:AUTH.uid,ownn:myName(),created:Date.now(),ver:Date.now(),acts:ao});
     await dbPutR("roles/"+tl,{r:"tl",sid});await dbPutR("index/"+sid,{name,fc,n:0,u:Date.now()});
     await openSchool(sid);go("setup");toast("School ban gaya ✓ Ab team leader ko link share karo.");
   }catch(e){toast("Nahi bana: "+e.message)}finally{btn.disabled=false}
@@ -1515,6 +1518,68 @@ function bioAsk(){if(!BIO_OK||bioOn()||LS.get("bioask")||!((S&&S.code)||CUR_CODE
 $("#bqy").onclick=async()=>{$("#bq").classList.remove("on");LS.set("bioask",1);await bioToggle()};
 $("#bqn").onclick=()=>{$("#bq").classList.remove("on");LS.set("bioask",1)};
 
+/* ================= admin-to-admin edit permission ================= */
+const GR=LS.get("gr")||{},OWNC={};
+const myName=()=>((LS.get("role")||{}).name)||(ISDEV?"Developer":"Admin");
+const setGR=(sid,exp)=>{if(exp)GR[sid]=exp;else delete GR[sid];LS.set("gr",GR)};
+async function editGate(path){
+  if(ROLE!=="admin"||ISDEV||!AUTH)return;
+  const m=path.match(/^(?:schools|index)\/([^\/]+)(\/.*)?$/);if(!m)return;
+  const sid=m[1],rest=m[2]||"";
+  if(/\/ph\//.test(rest)||rest==="/ver")return;
+  let own=(S&&S.id===sid&&S.own!==undefined)?S.own:OWNC[sid];
+  if(own===undefined){try{own=(await fb("GET","schools/"+sid+"/own"))||""}catch(e){own=""}if(own)OWNC[sid]=own}
+  if(!own||own===AUTH.uid)return;
+  if(GR[sid]&&GR[sid]>Date.now())return;
+  try{const g=await fb("GET","grants/"+sid+"/"+AUTH.uid);if(g&&g.exp>Date.now()){setGR(sid,g.exp);return}}catch(e){}
+  askPerm(sid,own);
+  throw new Error("Is school ke owner ki permission chahiye.");
+}
+let _pm=null;
+function askPerm(sid,own){
+  if(_pm)return;
+  const sn=(S&&S.id===sid&&S.name)||"school",on=(S&&S.id===sid&&S.ownn)||"dusre admin";
+  _pm={sid,own,sn};$("#pmt").textContent="Ye school “"+sn+"” "+on+" ka hai. Isme change karne ke liye unki permission chahiye. Unke phone par request jayegi.";$("#pm").classList.add("on");
+}
+$("#pmn").onclick=()=>{_pm=null;$("#pm").classList.remove("on")};
+$("#pmy").onclick=async()=>{
+  const p=_pm;_pm=null;$("#pm").classList.remove("on");if(!p)return;
+  try{await fb("PUT","reqs/"+p.own+"/"+p.sid+"_"+AUTH.uid,{from:AUTH.uid,sid:p.sid,n:myName(),sn:p.sn,t:Date.now()})}catch(e){return toast("Request nahi gayi: "+e.message)}
+  toast("Request bhej di ✓ Owner allow karega to yahan khabar aa jayegi.",6000);
+  let tries=0;const iv=setInterval(async()=>{
+    tries++;if(!AUTH||tries>75){clearInterval(iv);return}
+    try{const g=await fb("GET","grants/"+p.sid+"/"+AUTH.uid);if(g&&g.exp>Date.now()){clearInterval(iv);setGR(p.sid,g.exp);toast("Permission mil gayi ✓ Ab 30 minute tak edit kar sakte ho. Dobara Save dabao.",7000);return}}catch(e){}
+    try{const r=await fb("GET","reqs/"+p.own+"/"+p.sid+"_"+AUTH.uid);if(!r){clearInterval(iv);toast("Owner ne request allow nahi ki.",5000)}}catch(e){clearInterval(iv);toast("Owner ne request allow nahi ki.",5000)}
+  },4000);
+};
+let _own=null;
+async function ownPoll(){
+  if(_own||document.hidden||ROLE!=="admin"||!AUTH||!cfgOk())return;
+  try{const o=await fb("GET","reqs/"+AUTH.uid);const ks=o?Object.keys(o):[];if(!ks.length)return;
+    _own={k:ks[0],r:o[ks[0]]};$("#prt").textContent=_own.r.n+" “"+_own.r.sn+"” school me change karne ki permission maang raha hai. 30 minute ke liye allow karein?";$("#pr").classList.add("on")}catch(e){}
+}
+async function ownDone(allow){
+  const q=_own;_own=null;$("#pr").classList.remove("on");if(!q)return;
+  try{if(allow)await fb("PUT","grants/"+q.r.sid+"/"+q.r.from,{t:Date.now(),exp:Date.now()+1800000});await fb("DELETE","reqs/"+AUTH.uid+"/"+q.k);toast(allow?"Allow kar diya ✓ (30 minute)":"Mana kar diya.")}catch(e){toast("Nahi hua: "+e.message)}
+}
+$("#pry").onclick=()=>ownDone(true);$("#prn").onclick=()=>ownDone(false);
+let _oc=0;setInterval(()=>{_oc++;if(LOWDATA&&_oc%4)return;ownPoll()},15000);
+async function revokeGrants(){
+  const ks=Object.keys(GR);if(!ks.length||!AUTH)return;
+  await Promise.all(ks.map(sid=>fb("DELETE","grants/"+sid+"/"+AUTH.uid).catch(()=>{})));
+  Object.keys(GR).forEach(k=>delete GR[k]);LS.set("gr",GR);
+}
+function ownBar(){
+  const v=$("#v-setup");if(!v||!S)return;let b=$("#ownbar");if(b)b.remove();
+  b=el("div",{className:"card",id:"ownbar"});
+  let t,btn=null;
+  if(!S.own){t="Is school ka abhi koi owner nahi hai — sab admin edit kar sakte hain.";btn=el("button",{className:"go",type:"button",textContent:"Mujhe owner banao"});btn.onclick=async()=>{try{await dbPatchR("schools/"+S.id,{own:AUTH.uid,ownn:myName()});S.own=AUTH.uid;S.ownn=myName();OWNC[S.id]=S.own;toast("Ab aap is school ke owner ho ✓");ownBar()}catch(e){toast("Nahi hua: "+e.message)}}}
+  else if(S.own===AUTH.uid)t="Owner: aap. Dusre admin ko is school me change karne ke liye aapki permission leni padegi.";
+  else t="Owner: "+(S.ownn||"dusra admin")+". Change karne ke liye unki permission lagegi.";
+  b.append(el("p",{className:"note",textContent:t}));if(btn)b.append(btn);
+  if(ISDEV&&S.own){const rb=el("button",{className:"ghost",type:"button",textContent:"Owner hatao (Developer)",style:"margin-top:8px"});rb.onclick=async()=>{try{await dbDelR("schools/"+S.id+"/own");await dbDelR("schools/"+S.id+"/ownn");S.own="";S.ownn="";delete OWNC[S.id];ownBar()}catch(e){toast("Nahi hua: "+e.message)}};b.append(rb)}
+  v.prepend(b);
+}
 (async function boot(){
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   LS.del("sess");
