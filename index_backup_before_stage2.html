@@ -316,9 +316,45 @@ function arm(btn,run,label){btn.onclick=e=>{e.stopPropagation();if(btn.dataset.a
 const lim=(n=>{let a=0;const q=[];const nx=()=>{if(a<n&&q.length){a++;const [f,res,rej]=q.shift();f().then(res,rej).finally(()=>{a--;nx()})}};return f=>new Promise((res,rej)=>{q.push([f,res,rej]);nx()})})(3);
 
 /* ================= local device storage (IndexedDB) ================= */
-const idb=()=>idb.p||(idb.p=new Promise((res,rej)=>{const r=indexedDB.open("deepclean2",1);r.onupgradeneeded=()=>{["photos","queue","kv"].forEach(n=>r.result.createObjectStore(n))};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}));
-const tx=async(st,mode,fn)=>{const d=await idb();return new Promise((res,rej)=>{const t=d.transaction(st,mode),r=fn(t.objectStore(st));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)})};
+/* ---- Local database (IndexedDB v2). Stage 2: adds stores "acts" + "meta"; photos/queue/kv are untouched.
+   Hardened: open errors, blocked upgrade (old tab still open), aborted/quota transactions never hang or wipe data. ---- */
+const DB_NAME="deepclean2",DB_VER=2,DB_STORES=["photos","queue","kv","acts","meta"];
+const DBST={ok:null,ver:0,blocked:false,quota:false,err:"",persisted:null,caps:{}};
+let dbConn=null,dbReq=null,dbWait=[];
+function dbErr(e){if(e&&(e.name==="QuotaExceededError"||e.code===22))DBST.quota=true;return e}
+function dbOpen(){
+  const settle=(ok,v)=>{const w=dbWait;dbWait=[];w.forEach(x=>x[ok?0:1](v))};
+  let r,tm=0;
+  try{r=indexedDB.open(DB_NAME,DB_VER)}catch(e){DBST.ok=false;DBST.err=(e&&e.name)||"open";settle(false,e);return}
+  dbReq=r;
+  r.onupgradeneeded=e=>{const d=r.result;DB_STORES.forEach(n=>{if(!d.objectStoreNames.contains(n))d.createObjectStore(n)});try{r.transaction.objectStore("meta").put({schema:DB_VER,from:e.oldVersion,t:Date.now()},"db")}catch(x){}};
+  r.onsuccess=()=>{clearTimeout(tm);dbReq=null;const d=r.result;DBST.blocked=false;DBST.ok=true;DBST.err="";DBST.ver=d.version;d.onversionchange=()=>{try{d.close()}catch(e){}dbConn=null};d.onclose=()=>{dbConn=null};dbConn=d;settle(true,d)};
+  r.onerror=()=>{clearTimeout(tm);dbReq=null;DBST.ok=false;DBST.err=(r.error&&r.error.name)||"open";settle(false,r.error)};
+  r.onblocked=()=>{if(tm)return;tm=setTimeout(()=>{DBST.blocked=true;settle(false,Object.assign(new Error("db blocked"),{name:"BlockedError"}));try{toast("App ki dusri window band karo, tabhi update poora hoga.",9000)}catch(e){}},2500)};
+}
+function idb(){
+  if(dbConn)return Promise.resolve(dbConn);
+  if(DBST.blocked)return Promise.reject(Object.assign(new Error("db blocked"),{name:"BlockedError"}));
+  const p=new Promise((res,rej)=>dbWait.push([res,rej]));
+  if(!dbReq)dbOpen();
+  return p;
+}
+const tx=async(st,mode,fn)=>{const d=await idb();return new Promise((res,rej)=>{let t,r;try{t=d.transaction(st,mode);r=fn(t.objectStore(st))}catch(e){return rej(dbErr(e))}t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(dbErr(t.error)||new Error("tx error"));t.onabort=()=>rej(dbErr(t.error)||new Error("tx aborted"))})};
 const lget=(st,k)=>tx(st,"readonly",s=>s.get(k)),lput=(st,k,v)=>tx(st,"readwrite",s=>s.put(v,k)),ldel=(st,k)=>tx(st,"readwrite",s=>s.delete(k)),lall=st=>tx(st,"readonly",s=>s.getAll()),lclear=st=>tx(st,"readwrite",s=>s.clear());
+/* new helpers (used from Stage 3): list by key prefix, keys only, count, and user-isolated keys "uid|sid|aid" */
+const lpre=(st,p)=>tx(st,"readonly",s=>s.getAll(IDBKeyRange.bound(p,p+"\uffff"))),lkeys=(st,p)=>tx(st,"readonly",s=>s.getAllKeys(p==null?undefined:IDBKeyRange.bound(p,p+"\uffff"))),lcount=st=>tx(st,"readonly",s=>s.count());
+const dbUid=()=>(typeof AUTH!=="undefined"&&AUTH&&AUTH.uid)||"anon",ukey=(sid,aid)=>dbUid()+"|"+sid+(aid==null?"|":"|"+aid);
+async function dbInit(){
+  const n=navigator,c=DBST.caps={idb:!!window.indexedDB,blob:typeof Blob!=="undefined",est:!!(n.storage&&n.storage.estimate),persist:!!(n.storage&&n.storage.persist),locks:!!n.locks,sw:"serviceWorker" in n};
+  try{
+    if(!c.idb)throw new Error("noidb");
+    await lput("meta","probe",{t:Date.now()});
+    if(!(await lget("meta","probe")))throw new Error("probe");
+    await ldel("meta","probe");
+  }catch(e){if(DBST.ok!==false||!DBST.err)DBST.ok=false;DBST.err=DBST.err||(e&&(e.name||e.message))||"db";if(!DBST.blocked){try{toast("Is browser me data save nahi ho pa raha. Chrome me kholo ya Home Screen se app chalao.",9000)}catch(x){}}}
+  try{if(n.storage&&n.storage.persisted)DBST.persisted=await n.storage.persisted()}catch(e){}
+  return DBST;
+}
 const urlMem=new Map();
 
 /* ================= cloud: Firebase (REST) + Google Apps Script ================= */
@@ -835,6 +871,34 @@ document.addEventListener("paste",e=>{
 ["dragover","drop"].forEach(ev=>window.addEventListener(ev,e=>e.preventDefault()));
 
 /* ================= school load / sync ================= */
+/* ---- Stage 3: user + school isolated report cache (IndexedDB stores "acts" + "meta").
+   acts : "uid|sid|aid" -> {a:<activity incl. photo metadata>,aid,sid,uid,v:<school ver>,t:<synced at>}
+   meta : "uid|sid"     -> {top:<school fields>,ids:[aid..],ver,syncedAt,status}
+   Saved in ONE transaction (all or nothing), so a quota/network failure never leaves a half-written or wiped cache. ---- */
+const ltxm=async(sts,fn)=>{const d=await idb();return new Promise((res,rej)=>{let t,r;try{t=d.transaction(sts,"readwrite");r=fn(...sts.map(n=>t.objectStore(n)))}catch(e){try{t&&t.abort()}catch(x){}return rej(dbErr(e))}t.oncomplete=()=>res(r);t.onerror=()=>rej(dbErr(t.error)||new Error("tx error"));t.onabort=()=>rej(dbErr(t.error)||new Error("tx aborted"))})};
+const rcOk=()=>!!(typeof AUTH!=="undefined"&&AUTH&&AUTH.uid);
+async function rcSave(sid,d){
+  if(!rcOk()||!d)return false;
+  const uid=AUTH.uid,pre=uid+"|"+sid+"|",now=Date.now(),{acts:ac,...top}=d,ids=Object.keys(ac||{}),keep=new Set(ids.map(k=>pre+k));
+  await ltxm(["acts","meta"],(A,M)=>{
+    const q=A.getAllKeys(IDBKeyRange.bound(pre,pre+"\uffff"));
+    q.onsuccess=()=>{(q.result||[]).forEach(k=>{if(!keep.has(k))A.delete(k)})};
+    ids.forEach(k=>A.put({a:ac[k],aid:k,sid,uid,v:d.ver||0,t:now},pre+k));
+    M.put({sid,uid,top,ids,ver:d.ver||0,syncedAt:now,status:"synced"},uid+"|"+sid);
+  });
+  return true;
+}
+async function rcLoad(sid){
+  if(!rcOk())return null;
+  const uid=AUTH.uid,m=await lget("meta",uid+"|"+sid);
+  if(!m||!Array.isArray(m.ids))return null;
+  const by={};(await lpre("acts",uid+"|"+sid+"|")).forEach(r=>{by[r.aid]=r.a});
+  if(m.ids.some(k=>!by[k]))return null;
+  const d={...m.top,ver:m.ver};if(m.ids.length){d.acts={};m.ids.forEach(k=>{d.acts[k]=by[k]})}
+  return d;
+}
+async function rcStore(sid,d){try{if(await rcSave(sid,d))return}catch(e){}try{await lput("kv","school:"+sid,d)}catch(e){}}
+async function rcDrop(sid){try{if(rcOk())await ltxm(["acts","meta"],(A,M)=>{const p=AUTH.uid+"|"+sid+"|";A.delete(IDBKeyRange.bound(p,p+"\uffff"));M.delete(AUTH.uid+"|"+sid)});await ldel("kv","school:"+sid)}catch(e){}}
 async function applyActs(d){
   const q=(await lall("queue")).filter(x=>x.sid===S.id);
   acts=Object.entries(d.acts||{}).map(([id,a])=>({id,name:a.name||"",ord:a.ord||0,
@@ -843,10 +907,11 @@ async function applyActs(d){
   acts.forEach(a=>a.p.forEach(l=>l.sort((x,y)=>x.t-y.t)));
 }
 async function openSchool(sid){
-  let d,cached=null;try{cached=await lget("kv","school:"+sid)}catch(e){}
+  let d,cached=null,legacy=false;try{cached=await rcLoad(sid)}catch(e){}
+  if(!cached){try{cached=await lget("kv","school:"+sid);legacy=!!cached}catch(e){}}
   try{
-    if(cached){d=cached;setTimeout(()=>refresh().catch(()=>{}),80)}
-    else{d=await dbGetR("schools/"+sid);if(d){if(d.ver==null){d.ver=Date.now();await fb("PUT",`schools/${sid}/ver`,d.ver)}await lput("kv","school:"+sid,d)}}
+    if(cached){d=cached;if(legacy)rcStore(sid,cached);setTimeout(()=>refresh().catch(()=>{}),80)}
+    else{d=await dbGetR("schools/"+sid);if(d){if(d.ver==null){d.ver=Date.now();await fb("PUT",`schools/${sid}/ver`,d.ver)}await rcStore(sid,d)}}
   }catch(e){d=cached;if(!d)throw e;toast("Offline: pichli saved list dikh rahi hai.")}
   if(!d)throw new Error("School nahi mila");
   S={id:sid,...DEFS,ver:d.ver||0};S.own=d.own||"";S.ownn=d.ownn||"";Object.keys(DEFS).forEach(k=>{if(d[k]!=null)S[k]=d[k]});
@@ -860,7 +925,7 @@ async function refresh(){
     const d=await dbGetR("schools/"+S.id);
     if(!d){if(ROLE==="tl"){toast("Ye school hata diya gaya hai.");logout()}return}
     if(d.ver==null){d.ver=Date.now();await fb("PUT",`schools/${S.id}/ver`,d.ver)}
-    S.ver=d.ver;S.own=d.own||"";S.ownn=d.ownn||"";if(S.own)OWNC[S.id]=S.own;await lput("kv","school:"+S.id,d);
+    S.ver=d.ver;S.own=d.own||"";S.ownn=d.ownn||"";if(S.own)OWNC[S.id]=S.own;await rcStore(S.id,d);
     const sig=JSON.stringify(d.acts||{}),editing=cur==="setup"&&$("#v-setup").contains(document.activeElement);
     if(sig!==lastSig&&!editing){lastSig=sig;await applyActs(d);if(cur==="photos")renderPhotos();if(cur==="setup")renderSetupActs()}
     if(!editing)Object.keys(DEFS).forEach(k=>{if(d[k]!=null&&k!=="code")S[k]=d[k]});
@@ -1097,7 +1162,7 @@ async function delAct(a){
 async function deleteSchool(){
   const id=S.id,tl=S.tluid;
   try{
-    IDXT=0;await dbDelR("schools/"+id);await dbDelR("index/"+id);if(tl)await dbDelR("roles/"+tl);
+    IDXT=0;await dbDelR("schools/"+id);await dbDelR("index/"+id);if(tl)await dbDelR("roles/"+tl);rcDrop(id);
     sc({action:"deleteSchool",sid:id}).catch(()=>{});
     for(const q of (await lall("queue")))if(q.sid===id)await ldel("queue",q.pid);
     S=null;acts=[];toast("School delete ho gaya.");go("dash");
@@ -1705,6 +1770,7 @@ Object.assign(I18N,{
 ]
 });
 AREAS.forEach(L=>{["Pehle Before X lo","Area X"].forEach(k=>{I18N[k.replace("X",L)]=I18N[k].map(v=>v.replace("X",L))})});
+Object.assign(I18N,{"Is browser me data save nahi ho pa raha. Chrome me kholo ya Home Screen se app chalao.": ["This browser cannot save data. Open in Chrome or run the app from the Home Screen.", "لا يستطيع هذا المتصفح حفظ البيانات. افتح التطبيق في Chrome أو من الشاشة الرئيسية.", "इस ब्राउज़र में डेटा सेव नहीं हो पा रहा। Chrome में खोलो या Home Screen से ऐप चलाओ।", "यो ब्राउजरमा डेटा सेभ हुन सकेन। Chrome मा खोल्नुहोस् वा Home Screen बाट एप चलाउनुहोस्।", "এই ব্রাউজারে ডেটা সেভ হচ্ছে না। Chrome-এ খুলুন বা Home Screen থেকে অ্যাপ চালান।", "இந்த உலாவியில் தரவைச் சேமிக்க முடியவில்லை. Chrome-ல் திறக்கவும் அல்லது Home Screen-இலிருந்து ஆப்பை இயக்கவும்."], "App ki dusri window band karo, tabhi update poora hoga.": ["Close the other app window to finish the update.", "أغلق نافذة التطبيق الأخرى لإكمال التحديث.", "ऐप की दूसरी विंडो बंद करो, तभी अपडेट पूरा होगा।", "एपको अर्को विन्डो बन्द गर्नुहोस्, तब मात्र अपडेट पूरा हुन्छ।", "অ্যাপের অন্য উইন্ডোটি বন্ধ করুন, তবেই আপডেট সম্পূর্ণ হবে।", "புதுப்பிப்பு முடிய ஆப்பின் மற்ற சாளரத்தை மூடவும்."]});
 function tr(s){
   if(LANG==="hg")return s;
   const m=s.match(/^(\s*)([\s\S]*?)(\s*)$/),t=m[2];if(!t)return s;
@@ -1810,6 +1876,7 @@ function ownBar(){
 }
 (async function boot(){
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+  dbInit();
   LS.del("sess");
   const mh=location.hash.match(/^#(join|cfg)=(.+)$/);
   if(mh){try{
