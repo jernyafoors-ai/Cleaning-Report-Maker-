@@ -722,7 +722,7 @@ async function phMigrateAll(){
 let stWarned=false;
 async function stCheck(){try{const e=await navigator.storage.estimate();if(e.quota&&e.usage/e.quota>.85&&!stWarned){stWarned=true;toast(STORAGE_MSG,9000)}}catch(x){}}
 function dropPendingUi(it){try{if(S&&S.id===it.sid){const a=acts.find(x=>x.id===it.aid);if(a)a.p.forEach((l,s)=>{const i=l.findIndex(x=>x.id===it.pid);if(i>=0){l.splice(i,1);paintZone(a,s)}})}}catch(e){}}
-function phLost(it){try{toast("Ek pending photo ka data device se hat gaya tha, wo upload nahi ho saki. Dobara khichkar daalo.",9000)}catch(e){}dropPendingUi(it)}
+function phLost(it){try{syncNote("Ek pending photo ka data device se hat gaya tha, wo upload nahi ho saki. Dobara khichkar daalo.",9000)}catch(e){}dropPendingUi(it)}
 async function clearPhotoCache(){
   const qs=new Set((await lall("queue")).map(x=>x.pid));
   for(const k of await lkeys("photos"))if(!qs.has(k))await ldel("photos",k);
@@ -779,6 +779,16 @@ let lastErr="";
 /* ---- Stage 6: offline changes (delete / rotate of photos already uploaded) + sync status.
    Pending changes live in IndexedDB store "meta" (keys "op:uid|type:photoId"), so they survive restart and are replayed when internet returns.
    Before applying, the server copy is checked: if another device already changed/removed that photo, the server wins and the user is told. ---- */
+/* ---- Stage 7: sync notes. Anything that happens in the background and changes what the user did (conflict, refused change, removed photo)
+   is shown as a message AND kept in a small log (Menu -> Connection & Account) so a message missed in a pocket phone is never lost. ---- */
+const noteKey=()=>"notes:"+AUTH.uid;
+async function syncNote(msg,ms){
+  try{toast(msg,ms||9000)}catch(e){}
+  try{if(!rcOk())return;await ltxm(["meta"],M=>{const g=M.get(noteKey());g.onsuccess=()=>{const a=Array.isArray(g.result)?g.result:[];a.unshift({t:Date.now(),m:msg});M.put(a.slice(0,30),noteKey())}})}catch(e){}
+}
+async function notesGet(){try{if(!rcOk())return[];const a=await lget("meta",noteKey());return Array.isArray(a)?a:[]}catch(e){return[]}}
+async function notesClear(){try{if(rcOk())await ldel("meta",noteKey())}catch(e){}}
+let SB={};
 const SYNC={dl:0,local:false,rfErr:""};
 const OPM=new Map();
 const isNet=e=>!navigator.onLine||!!(e&&(e.name==="TypeError"||/Failed to fetch|NetworkError|Load failed|^Database error 5/i.test(e.message||"")));
@@ -801,14 +811,14 @@ async function opsRun(){
     try{
       const cur=await dbGetR(path);
       if(op.type==="del"){if(cur){await dbDelR(path);trashLater(cur.d||op.d);touchIndex(op.sid)}}
-      else if(!cur)toast("Ek photo dusre device se hata di gayi thi, isliye aapka offline change nahi laga.",9000);
+      else if(!cur)syncNote("Ek photo dusre device se hata di gayi thi, isliye aapka offline change nahi laga.",9000);
       else if((cur.r||0)===op.r){}
-      else if((cur.r||0)!==op.base)toast("Ek photo ki rotation dusre device se badli thi, isliye aapka offline rotation nahi lagaya.",9000);
+      else if((cur.r||0)!==op.base)syncNote("Ek photo ki rotation dusre device se badli thi, isliye aapka offline rotation nahi lagaya.",9000);
       else await dbPatchR(path,{r:op.r});
       await opDrop(op);
     }catch(e){
       if(isNet(e))throw e;
-      await opDrop(op);toast("Aapka offline change server ne nahi manaa (haq nahi hai).",9000);
+      await opDrop(op);syncNote("Aapka offline change server ne nahi manaa (haq nahi hai).",9000);
     }
   }
 }
@@ -840,7 +850,7 @@ async function pumpRun(){
       const it=items[0];
       try{
         const nm=await dbGetR(`schools/${it.sid}/acts/${it.aid}/name`);
-        if(nm==null){await ldel("queue",it.pid);dropPendingUi(it);toast("Ek activity dusre device se hata di gayi thi, uski pending photo upload nahi hui.",9000);continue}
+        if(nm==null){await ldel("queue",it.pid);dropPendingUi(it);syncNote("Ek activity dusre device se hata di gayi thi, uski pending photo upload nahi hui.",9000);continue}
         let qi=await lget("queue",it.pid);if(!qi)continue;
         let did=qi.d||null;
         if(!did){
@@ -855,7 +865,7 @@ async function pumpRun(){
         if(ar){
           const cur=(await dbGetR(`schools/${it.sid}/acts/${it.aid}/ph/${it.st}`))||{};
           const list=Object.entries(cur).filter(([id,v])=>v&&id!==it.pid).map(([id,v])=>({id,t:v.t||0,ar:v.ar}));
-          if(slots(list)[AREAS.indexOf(ar)]){ar=null;toast("Is slot ki photo dusre device se pehle aa gayi thi. Aapki photo bina area ke save hui hai, admin se sahi jagah lagwao.",12000)}
+          if(slots(list)[AREAS.indexOf(ar)]){ar=null;syncNote("Is slot ki photo dusre device se pehle aa gayi thi. Aapki photo bina area ke save hui hai, admin se sahi jagah lagwao.",12000)}
         }
         await dbPutR(`schools/${it.sid}/acts/${it.aid}/ph/${it.st}/${it.pid}`,{d:did,t:it.t,w:it.w,h:it.h,r:qi.r||0,...(ar?{ar}:{})});
         await ldel("queue",it.pid);lastErr="";phSetD(it.pid,did);
@@ -970,6 +980,13 @@ async function swapAreas(a,s,i,j){
   if(ROLE!=="admin"||i===j||i>2||j>2)return;
   const sl=slots(a.p[s]),p1=sl[i],p2=sl[j];if(!p1||!p2)return;
   try{await editGate("schools/"+S.id+"/acts/"+a.id+"/swap")}catch(e){return}
+  if(!p1.pending&&!p2.pending){
+    let sv;try{sv=(await dbGetR(`schools/${S.id}/acts/${a.id}/ph/${SK[s]}`))||{}}catch(e){return toast("Jagah nahi badli (internet check karo).")}
+    const list=Object.entries(sv).filter(([_,v])=>v).map(([id,v])=>({id,t:v.t||0,ar:AREAS.includes(v.ar)?v.ar:null}));
+    a.p[s].forEach(x=>{if(x.pending)list.push({id:x.id,t:x.t,ar:x.ar})});
+    const ss=slots(list);
+    if(!ss[i]||ss[i].id!==p1.id||!ss[j]||ss[j].id!==p2.id){syncNote("Is box me dusre device ne badlav kiya hai. Taaza list dikha di gayi hai, dobara try karo.",9000);S.ver=-1;refresh().catch(()=>{});return}
+  }
   const o1=p1.ar,o2=p2.ar,n1=AREAS[j],n2=AREAS[i];
   p1.ar=n1;p2.ar=n2;refreshSlots(a,s);
   try{
@@ -1101,7 +1118,7 @@ async function rcStore(sid,d){try{if(await rcSave(sid,d))return}catch(e){}try{aw
 async function rcDrop(sid){try{if(rcOk())await ltxm(["acts","meta"],(A,M)=>{const p=AUTH.uid+"|"+sid+"|";A.delete(IDBKeyRange.bound(p,p+"\uffff"));M.delete(AUTH.uid+"|"+sid)});await ldel("kv","school:"+sid)}catch(e){}}
 async function applyActs(d){
   const q=(await lall("queue")).filter(x=>x.sid===S.id);
-  acts=Object.entries(d.acts||{}).map(([id,a])=>({id,name:a.name||"",ord:a.ord||0,
+  acts=Object.entries(d.acts||{}).map(([id,a])=>({id,name:a.name||"",nb:a.name||"",ord:a.ord||0,
     p:SK.map(k=>Object.entries((a.ph&&a.ph[k])||{}).filter(([_,v])=>v).map(([pid,v])=>({id:pid,d:v.d,t:v.t||0,w:v.w||600,h:v.h||600,r:v.r||0,ar:AREAS.includes(v.ar)?v.ar:null,url:urlMem.get(pid)||null})))})).sort((x,y)=>x.ord-y.ord);
   q.forEach(it=>{const a=acts.find(x=>x.id===it.aid),s=SK.indexOf(it.st);if(a&&s>=0&&!a.p[s].some(x=>x.id===it.pid))a.p[s].push({id:it.pid,d:null,t:it.t,w:it.w,h:it.h,r:it.r||0,ar:AREAS.includes(it.ar)?it.ar:null,url:urlMem.get(it.pid)||null,pending:true})});
   if(OPM.size)acts.forEach(a=>a.p.forEach(l=>{for(let i=l.length-1;i>=0;i--){const o=OPM.get(l[i].id);if(!o||o.sid!==S.id||o.aid!==a.id)continue;if(o.type==="del")l.splice(i,1);else if(o.type==="rot")l[i].r=o.r}}));
@@ -1116,7 +1133,7 @@ async function openSchool(sid){
     else{d=await dbGetR("schools/"+sid);if(d){if(d.ver==null){d.ver=Date.now();await fb("PUT",`schools/${sid}/ver`,d.ver)}await rcStore(sid,d)}}
   }catch(e){d=cached;if(!d)throw e;toast("Offline: pichli saved list dikh rahi hai.")}
   if(!d)throw new Error("School nahi mila");
-  S={id:sid,...DEFS,ver:d.ver||0};S.own=d.own||"";S.ownn=d.ownn||"";Object.keys(DEFS).forEach(k=>{if(d[k]!=null)S[k]=d[k]});
+  S={id:sid,...DEFS,ver:d.ver||0};S.own=d.own||"";S.ownn=d.ownn||"";Object.keys(DEFS).forEach(k=>{if(d[k]!=null)S[k]=d[k]});SB={};Object.keys(DEFS).forEach(k=>{SB[k]=S[k]});
   await applyActs(d);lastSig=JSON.stringify(d.acts||{});
 }
 async function refresh(){try{await refreshRun()}finally{SYNC.dl=0;SYNC.local=false;updBadge()}}
@@ -1136,7 +1153,7 @@ async function refreshRun(){
     S.ver=d.ver;S.own=d.own||"";S.ownn=d.ownn||"";if(S.own)OWNC[S.id]=S.own;if(!part)await rcStore(S.id,d);
     const sig=JSON.stringify(d.acts||{}),editing=cur==="setup"&&$("#v-setup").contains(document.activeElement);
     if(sig!==lastSig&&!editing){lastSig=sig;await applyActs(d);if(cur==="photos")renderPhotos();if(cur==="setup")renderSetupActs()}
-    if(!editing)Object.keys(DEFS).forEach(k=>{if(d[k]!=null&&k!=="code")S[k]=d[k]});
+    if(!editing)Object.keys(DEFS).forEach(k=>{if(d[k]!=null&&k!=="code"){S[k]=d[k];SB[k]=d[k]}});
   }catch(e){SYNC.rfErr=isNet(e)?"":(e.message||"error");if(ROLE==="tl"&&/^Permission/.test(e.message)){toast("Aapka access band kar diya gaya hai.",6000);logout()}}
 }
 async function syncNow(){closeMenu();await pump();await refresh();if(cur==="dash")loadDash(true);toast("Sync ho gaya ✓")}
@@ -1300,7 +1317,11 @@ $("#n_go").onclick=async()=>{
 
 /* ================= admin: school setup ================= */
 const ft={};
-function saveField(k){clearTimeout(ft[k]);ft[k]=setTimeout(async()=>{try{await dbPatchR("schools/"+S.id,{[k]:S[k]});if(k==="name"||k==="fc")touchIndex(S.id)}catch(e){toast("Save nahi hua: "+e.message)}},600)}
+const jeq=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
+function saveField(k){clearTimeout(ft[k]);ft[k]=setTimeout(async()=>{try{
+  const val=S[k],sv=await dbGetR("schools/"+S.id+"/"+k);
+  if(sv!=null&&SB[k]!==undefined&&!jeq(sv,SB[k])&&!jeq(sv,val)){S[k]=sv;SB[k]=sv;syncNote("Ye jaankari dusre admin ne badal di thi. Unki value dikh rahi hai, aapka badlav nahi lagaya.",9000);if(cur==="setup")renderSetup();return}
+  await dbPatchR("schools/"+S.id,{[k]:val});SB[k]=val;if(k==="name"||k==="fc")touchIndex(S.id)}catch(e){toast("Save nahi hua: "+e.message)}},600)}
 function fld(label,key,type,ph){const i=el("input",{type:type||"text",value:S[key]||"",placeholder:ph||""});i.oninput=()=>{S[key]=i.value;saveField(key)};return el("label",{},label,i)}
 function renderSetup(){
   const v=$("#v-setup");v.innerHTML="";if(!S)return;
@@ -1333,11 +1354,18 @@ function renderSetup(){
   arm(del,deleteSchool,"Sab delete hoga! Tap again");
   if(ISDEV||PERM.del)v.append(el("div",{className:"card"},el("h2",{textContent:"Danger zone"}),el("p",{className:"note",textContent:"School, uski saari photos (Drive se bhi) aur team leader code hat jayenge."}),del));
 }
+async function saveActName(a,inp){
+  try{
+    const val=a.name,sv=await dbGetR(`schools/${S.id}/acts/${a.id}/name`);
+    if(sv!=null&&a.nb!==undefined&&sv!==a.nb&&sv!==val){a.name=sv;a.nb=sv;inp.value=sv;syncNote("Ye jaankari dusre admin ne badal di thi. Unki value dikh rahi hai, aapka badlav nahi lagaya.",9000);return}
+    await dbPatchR(`schools/${S.id}/acts/${a.id}`,{name:val});a.nb=val;
+  }catch(e){}
+}
 function renderSetupActs(){
   const box=$("#sa");if(!box)return;box.innerHTML="";
   box.append(el("h2",{textContent:"Activities (is school ke liye)"}));
   acts.forEach((a,i)=>{
-    const inp=el("input",{type:"text",value:a.name});inp.oninput=()=>{a.name=inp.value;clearTimeout(inp._t);inp._t=setTimeout(()=>dbPatchR(`schools/${S.id}/acts/${a.id}`,{name:a.name}).catch(()=>{}),600)};
+    const inp=el("input",{type:"text",value:a.name});inp.oninput=()=>{a.name=inp.value;clearTimeout(inp._t);inp._t=setTimeout(()=>saveActName(a,inp),600)};
     const up=el("button",{className:"ghost",type:"button",textContent:"↑"}),dn=el("button",{className:"ghost",type:"button",textContent:"↓"}),x=el("button",{className:"ghost bad",type:"button",textContent:"✕"});
     up.disabled=i===0;dn.disabled=i===acts.length-1;
     up.onclick=()=>moveAct(i,-1);dn.onclick=()=>moveAct(i,1);arm(x,()=>delAct(a),"Delete?");
@@ -1351,7 +1379,7 @@ function renderSetupActs(){
   if(ch.children.length)box.append(el("p",{className:"note",textContent:"Jaldi add karo:"}),ch);
 }
 async function addAct(name){
-  const a={id:"a_"+uid(),name,ord:(acts.reduce((m,x)=>Math.max(m,x.ord),0)+10),p:[[],[],[]]};
+  const a={id:"a_"+uid(),name,nb:name,ord:(acts.reduce((m,x)=>Math.max(m,x.ord),0)+10),p:[[],[],[]]};
   try{await dbPutR(`schools/${S.id}/acts/${a.id}`,{name:a.name,ord:a.ord});acts.push(a);renderSetupActs()}catch(e){toast("Add nahi hui: "+e.message)}
 }
 async function moveAct(i,d){
@@ -1461,6 +1489,11 @@ async function renderSys(){
   const rt=el("button",{className:"ghost",type:"button",textContent:"Pending uploads retry karo"}),cc=el("button",{className:"ghost bad",type:"button",textContent:"Photo cache saaf karo"});
   rt.onclick=()=>{pump();toast("Retry shuru")};arm(cc,clearPhotoCache,"Pakka? Tap again");
   v.append(el("div",{className:"card"},el("h2",{textContent:"Is device ka storage"}),el("p",{className:"note",textContent:est+(q?"  •  "+q+" upload baaki":"")}),el("div",{className:"rowb"},rt,cc)));
+  const nl=await notesGet(),nc=el("div",{className:"card",id:"sn"},el("h2",{textContent:"Sync notes"}));
+  if(!nl.length)nc.append(el("p",{className:"note",textContent:"Koi note nahi."}));
+  else{nl.forEach(n=>nc.append(el("p",{className:"note"},el("b",{textContent:new Date(n.t).toLocaleString()+"  "}),el("span",{textContent:n.m}))));
+    const nb=el("button",{className:"ghost bad",type:"button",textContent:"Notes saaf karo"});arm(nb,async()=>{await notesClear();renderSys()},"Pakka? Tap again");nc.append(nb)}
+  v.append(nc);
 }
 async function renderAdmins(){
   const v=$("#v-admins");v.innerHTML="";let R={};
@@ -1984,6 +2017,7 @@ AREAS.forEach(L=>{["Pehle Before X lo","Area X"].forEach(k=>{I18N[k.replace("X",
 Object.assign(I18N,{"Is browser me data save nahi ho pa raha. Chrome me kholo ya Home Screen se app chalao.": ["This browser cannot save data. Open in Chrome or run the app from the Home Screen.", "لا يستطيع هذا المتصفح حفظ البيانات. افتح التطبيق في Chrome أو من الشاشة الرئيسية.", "इस ब्राउज़र में डेटा सेव नहीं हो पा रहा। Chrome में खोलो या Home Screen से ऐप चलाओ।", "यो ब्राउजरमा डेटा सेभ हुन सकेन। Chrome मा खोल्नुहोस् वा Home Screen बाट एप चलाउनुहोस्।", "এই ব্রাউজারে ডেটা সেভ হচ্ছে না। Chrome-এ খুলুন বা Home Screen থেকে অ্যাপ চালান।", "இந்த உலாவியில் தரவைச் சேமிக்க முடியவில்லை. Chrome-ல் திறக்கவும் அல்லது Home Screen-இலிருந்து ஆப்பை இயக்கவும்."], "App ki dusri window band karo, tabhi update poora hoga.": ["Close the other app window to finish the update.", "أغلق نافذة التطبيق الأخرى لإكمال التحديث.", "ऐप की दूसरी विंडो बंद करो, तभी अपडेट पूरा होगा।", "एपको अर्को विन्डो बन्द गर्नुहोस्, तब मात्र अपडेट पूरा हुन्छ।", "অ্যাপের অন্য উইন্ডোটি বন্ধ করুন, তবেই আপডেট সম্পূর্ণ হবে।", "புதுப்பிப்பு முடிய ஆப்பின் மற்ற சாளரத்தை மூடவும்."]});
 Object.assign(I18N,{"Phone ki storage lagbhag bhar gayi hai. Menu → Is device ka storage me jaakar Photo cache saaf karo.": ["Phone storage is almost full. Go to Menu → This device's storage and clear the photo cache.", "مساحة الهاتف شبه ممتلئة. اذهب إلى القائمة ← تخزين هذا الجهاز وامسح ذاكرة الصور المؤقتة.", "फ़ोन की स्टोरेज लगभग भर गई है। Menu → इस डिवाइस का स्टोरेज में जाकर फ़ोटो कैश साफ़ करो।", "फोनको स्टोरेज लगभग भरिएको छ। Menu → यो डिभाइसको स्टोरेजमा गएर फोटो क्यास सफा गर्नुहोस्।", "ফোনের স্টোরেজ প্রায় ভরে গেছে। Menu → এই ডিভাইসের স্টোরেজে গিয়ে ফটো ক্যাশ পরিষ্কার করুন।", "தொலைபேசி சேமிப்பு கிட்டத்தட்ட நிரம்பிவிட்டது. Menu → இந்த சாதனத்தின் சேமிப்பகம் சென்று புகைப்பட கேச்சை அழிக்கவும்."], "Cache saaf. Pending upload wali photos safe hain.": ["Cache cleared. Photos waiting to upload are safe.", "تم مسح الذاكرة المؤقتة. الصور المنتظرة للرفع آمنة.", "कैश साफ़ हो गया। अपलोड के इंतज़ार वाली फ़ोटो सुरक्षित हैं।", "क्यास सफा भयो। अपलोड पर्खिरहेका फोटोहरू सुरक्षित छन्।", "ক্যাশ পরিষ্কার হয়েছে। আপলোডের অপেক্ষায় থাকা ছবিগুলো নিরাপদ।", "கேச் அழிக்கப்பட்டது. பதிவேற்றத்திற்காக காத்திருக்கும் புகைப்படங்கள் பாதுகாப்பாக உள்ளன."], "Ek pending photo ka data device se hat gaya tha, wo upload nahi ho saki. Dobara khichkar daalo.": ["A pending photo's data was missing from this device, so it could not be uploaded. Please take it again.", "بيانات صورة معلّقة مفقودة من هذا الجهاز لذلك تعذّر رفعها. التقطها مرة أخرى.", "एक पेंडिंग फ़ोटो का डेटा डिवाइस से हट गया था, इसलिए वह अपलोड नहीं हो सकी। उसे दोबारा खींचो।", "एउटा पेन्डिङ फोटोको डेटा यन्त्रबाट हराएको थियो, त्यसैले अपलोड हुन सकेन। फेरि खिच्नुहोस्।", "একটি পেন্ডিং ছবির ডেটা ডিভাইস থেকে হারিয়ে গেছে, তাই আপলোড হয়নি। আবার তুলুন।", "நிலுவையில் இருந்த ஒரு புகைப்படத்தின் தரவு சாதனத்தில் இல்லை, அதனால் பதிவேற்ற முடியவில்லை. மீண்டும் எடுக்கவும்."]});
 Object.assign(I18N,{"🔄 sync ho raha hai": ["🔄 syncing…", "🔄 جارٍ المزامنة…", "🔄 सिंक हो रहा है", "🔄 सिंक हुँदैछ", "🔄 সিঙ্ক হচ্ছে", "🔄 ஒத்திசைக்கிறது"], "📂 local data": ["📂 local data", "📂 بيانات محلية", "📂 लोकल डेटा", "📂 स्थानीय डेटा", "📂 লোকাল ডেটা", "📂 உள்ளூர் தரவு"], "⚠ sync fail": ["⚠ sync failed", "⚠ فشلت المزامنة", "⚠ सिंक फेल", "⚠ सिंक असफल", "⚠ সিঙ্ক ব্যর্থ", "⚠ ஒத்திசைவு தோல்வி"], "Cached photo available": ["Cached photo available", "الصورة محفوظة على الجهاز", "फ़ोटो डिवाइस में सेव है", "फोटो यन्त्रमा सेभ छ", "ছবি ডিভাইসে সেভ আছে", "புகைப்படம் சாதனத்தில் சேமிக்கப்பட்டுள்ளது"], "Offline: delete internet aate hi ho jayega.": ["Offline: the delete will happen when internet returns.", "غير متصل: سيتم الحذف عند عودة الإنترنت.", "ऑफ़लाइन: इंटरनेट आते ही डिलीट हो जाएगा।", "अफलाइन: इन्टरनेट आउनासाथ मेटिनेछ।", "অফলাইন: ইন্টারনেট এলেই ডিলিট হবে।", "ஆஃப்லைன்: இணையம் வந்ததும் நீக்கப்படும்."], "Offline: rotation internet aate hi save hogi.": ["Offline: the rotation will be saved when internet returns.", "غير متصل: سيتم حفظ التدوير عند عودة الإنترنت.", "ऑफ़लाइन: इंटरनेट आते ही रोटेशन सेव हो जाएगा।", "अफलाइन: इन्टरनेट आउनासाथ रोटेसन सेभ हुनेछ।", "অফলাইন: ইন্টারনেট এলেই রোটেশন সেভ হবে।", "ஆஃப்லைன்: இணையம் வந்ததும் சுழற்சி சேமிக்கப்படும்."], "Ek photo dusre device se hata di gayi thi, isliye aapka offline change nahi laga.": ["A photo had been removed from another device, so your offline change was not applied.", "تمت إزالة صورة من جهاز آخر، لذلك لم يُطبَّق تغييرك دون اتصال.", "एक फ़ोटो दूसरे डिवाइस से हटा दी गई थी, इसलिए आपका ऑफ़लाइन बदलाव नहीं लगा।", "एउटा फोटो अर्को डिभाइसबाट हटाइएको थियो, त्यसैले तपाईंको अफलाइन परिवर्तन लागू भएन।", "একটি ছবি অন্য ডিভাইস থেকে মুছে ফেলা হয়েছিল, তাই আপনার অফলাইন পরিবর্তন প্রয়োগ হয়নি।", "ஒரு புகைப்படம் வேறு சாதனத்திலிருந்து நீக்கப்பட்டிருந்தது, எனவே உங்கள் ஆஃப்லைன் மாற்றம் பயன்படுத்தப்படவில்லை."], "Ek photo ki rotation dusre device se badli thi, isliye aapka offline rotation nahi lagaya.": ["A photo's rotation was changed on another device, so your offline rotation was not applied.", "تم تغيير تدوير صورة من جهاز آخر، لذلك لم يُطبَّق تدويرك دون اتصال.", "एक फ़ोटो का रोटेशन दूसरे डिवाइस से बदला गया था, इसलिए आपका ऑफ़लाइन रोटेशन नहीं लगाया।", "एउटा फोटोको रोटेसन अर्को डिभाइसबाट बदलिएको थियो, त्यसैले तपाईंको अफलाइन रोटेसन लागू भएन।", "একটি ছবির রোটেশন অন্য ডিভাইস থেকে বদলানো হয়েছিল, তাই আপনার অফলাইন রোটেশন প্রয়োগ হয়নি।", "ஒரு புகைப்படத்தின் சுழற்சி வேறு சாதனத்தில் மாற்றப்பட்டது, எனவே உங்கள் ஆஃப்லைன் சுழற்சி பயன்படுத்தப்படவில்லை."], "Ek activity dusre device se hata di gayi thi, uski pending photo upload nahi hui.": ["An activity had been removed from another device, so its pending photo was not uploaded.", "تمت إزالة نشاط من جهاز آخر، لذلك لم تُرفع صورته المعلّقة.", "एक एक्टिविटी दूसरे डिवाइस से हटा दी गई थी, इसलिए उसकी पेंडिंग फ़ोटो अपलोड नहीं हुई।", "एउटा गतिविधि अर्को डिभाइसबाट हटाइएको थियो, त्यसैले त्यसको पेन्डिङ फोटो अपलोड भएन।", "একটি অ্যাক্টিভিটি অন্য ডিভাইস থেকে মুছে ফেলা হয়েছিল, তাই তার পেন্ডিং ছবি আপলোড হয়নি।", "ஒரு செயல்பாடு வேறு சாதனத்திலிருந்து நீக்கப்பட்டிருந்தது, எனவே அதன் நிலுவை புகைப்படம் பதிவேற்றப்படவில்லை."], "Is slot ki photo dusre device se pehle aa gayi thi. Aapki photo bina area ke save hui hai, admin se sahi jagah lagwao.": ["Another device had already filled this slot. Your photo was saved without an area; ask the admin to place it correctly.", "جهاز آخر ملأ هذا الموضع بالفعل. حُفظت صورتك بدون منطقة؛ اطلب من المشرف وضعها في المكان الصحيح.", "इस स्लॉट की फ़ोटो दूसरे डिवाइस से पहले आ गई थी। आपकी फ़ोटो बिना एरिया के सेव हुई है, एडमिन से सही जगह लगवाओ।", "यो स्लट अर्को डिभाइसले पहिले नै भरिसकेको थियो। तपाईंको फोटो क्षेत्र बिना सेभ भयो, एडमिनलाई सही ठाउँमा राख्न लगाउनुहोस्।", "এই স্লটটি অন্য ডিভাইস আগেই ভরে দিয়েছিল। আপনার ছবি এলাকা ছাড়া সেভ হয়েছে, অ্যাডমিনকে দিয়ে সঠিক জায়গায় বসান।", "இந்த இடத்தை வேறு சாதனம் ஏற்கனவே நிரப்பியிருந்தது. உங்கள் புகைப்படம் பகுதி இல்லாமல் சேமிக்கப்பட்டது; சரியான இடத்தில் வைக்க நிர்வாகியிடம் கேளுங்கள்."], "Aapka offline change server ne nahi manaa (haq nahi hai).": ["The server did not accept your offline change (no permission).", "لم يقبل الخادم تغييرك دون اتصال (لا توجد صلاحية).", "सर्वर ने आपका ऑफ़लाइन बदलाव नहीं माना (अनुमति नहीं है)।", "सर्भरले तपाईंको अफलाइन परिवर्तन मानेन (अनुमति छैन)।", "সার্ভার আপনার অফলাইন পরিবর্তন গ্রহণ করেনি (অনুমতি নেই)।", "சர்வர் உங்கள் ஆஃப்லைன் மாற்றத்தை ஏற்கவில்லை (அனுமதி இல்லை)."]});
+Object.assign(I18N,{"Ye jaankari dusre admin ne badal di thi. Unki value dikh rahi hai, aapka badlav nahi lagaya.": ["This was changed by another admin. Their value is shown; your change was not applied.", "قام مشرف آخر بتغيير هذا. تظهر قيمته، ولم يتم تطبيق تغييرك.", "यह जानकारी दूसरे एडमिन ने बदल दी थी। उनकी वैल्यू दिख रही है, आपका बदलाव नहीं लगाया।", "यो जानकारी अर्को एडमिनले बदलेका थिए। उनको मान देखिँदैछ, तपाईंको परिवर्तन लागू गरिएन।", "এই তথ্য অন্য অ্যাডমিন বদলে দিয়েছেন। তাঁর মান দেখানো হচ্ছে, আপনার পরিবর্তন প্রয়োগ হয়নি।", "இந்தத் தகவலை வேறு நிர்வாகி மாற்றியுள்ளார். அவரது மதிப்பு காட்டப்படுகிறது; உங்கள் மாற்றம் பயன்படுத்தப்படவில்லை."], "Is box me dusre device ne badlav kiya hai. Taaza list dikha di gayi hai, dobara try karo.": ["Another device changed this box. The latest list is shown; please try again.", "قام جهاز آخر بتغيير هذا المربع. تم عرض أحدث قائمة؛ حاول مرة أخرى.", "इस बॉक्स में दूसरे डिवाइस ने बदलाव किया है। ताज़ा लिस्ट दिखा दी गई है, दोबारा कोशिश करो।", "यो बक्समा अर्को डिभाइसले परिवर्तन गरेको छ। नयाँ सूची देखाइएको छ, फेरि प्रयास गर्नुहोस्।", "এই বক্সে অন্য ডিভাইস পরিবর্তন করেছে। সর্বশেষ তালিকা দেখানো হয়েছে, আবার চেষ্টা করুন।", "இந்தப் பெட்டியை வேறு சாதனம் மாற்றியுள்ளது. சமீபத்திய பட்டியல் காட்டப்படுகிறது; மீண்டும் முயற்சிக்கவும்."], "Sync notes": ["Sync notes", "ملاحظات المزامنة", "सिंक नोट्स", "सिंक नोटहरू", "সিঙ্ক নোট", "ஒத்திசைவு குறிப்புகள்"], "Koi note nahi.": ["No notes.", "لا توجد ملاحظات.", "कोई नोट नहीं।", "कुनै नोट छैन।", "কোনো নোট নেই।", "குறிப்புகள் இல்லை."], "Notes saaf karo": ["Clear notes", "مسح الملاحظات", "नोट्स साफ़ करो", "नोटहरू सफा गर्नुहोस्", "নোট পরিষ্কার করুন", "குறிப்புகளை அழி"]});
 function tr(s){
   if(LANG==="hg")return s;
   const m=s.match(/^(\s*)([\s\S]*?)(\s*)$/),t=m[2];if(!t)return s;
