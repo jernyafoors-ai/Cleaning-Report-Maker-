@@ -390,8 +390,30 @@ let LOWDATA=!!LS.get("lowdata"),lastAct=Date.now();
 ["pointerdown","keydown","touchstart"].forEach(ev=>addEventListener(ev,()=>{lastAct=Date.now()},{passive:true}));
 async function loadLowData(){try{LOWDATA=!!(await dbGetR("config/lowdata"));LS.set("lowdata",LOWDATA)}catch(e){}}
 function pollDelay(){let d=LOWDATA?300000:40000;if(Date.now()-lastAct>300000)d*=3;return d}
-const bumpT={};
-function bump(path){const m=path.match(/^schools\/([^\/]+)(\/.*)?$/);if(!m||m[2]==="/ver")return;clearTimeout(bumpT[m[1]]);bumpT[m[1]]=setTimeout(()=>fb("PUT","schools/"+m[1]+"/ver",Date.now()).catch(()=>{}),300)}
+const SMART_SYNC=true;   /* false = always download the whole school on change (old behaviour) */
+const bumpT={},bumpA={},bumpS={};
+/* Version bookkeeping. av[aid]=time of last change inside that activity, av._s=school settings/structure changed,
+   av._v=the same time as ver when the LAST writer was this (new) app. A reader trusts the small map only if av._v===ver. */
+function bump(path){
+  const m=path.match(/^schools\/([^\/]+)(\/.*)?$/);if(!m||m[2]==="/ver"||(m[2]&&/^\/av(\/|$)/.test(m[2])))return;
+  const sid=m[1],a=m[2]&&m[2].match(/^\/acts\/([^\/]+)(\/.*)?$/);
+  if(a)(bumpA[sid]=bumpA[sid]||new Set()).add(a[1]);else bumpS[sid]=true;
+  clearTimeout(bumpT[sid]);bumpT[sid]=setTimeout(()=>bumpFlush(sid),300);
+}
+async function bumpFlush(sid){
+  const aids=[...(bumpA[sid]||[])];let sf=!!bumpS[sid];delete bumpA[sid];delete bumpS[sid];
+  const ts=Date.now();
+  try{
+    const [cv,cu]=await Promise.all([fb("GET",`schools/${sid}/ver`),fb("GET",`schools/${sid}/av/_v`)]);
+    if(cv==null||cv!==cu)sf=true;
+  }catch(e){sf=true}
+  try{
+    const w=aids.map(a=>fb("PUT",`schools/${sid}/av/${a}`,ts));if(sf)w.push(fb("PUT",`schools/${sid}/av/_s`,ts));
+    const r=await Promise.allSettled(w);
+    if(!r.some(x=>x.status==="rejected"))await fb("PUT",`schools/${sid}/av/_v`,ts);
+  }catch(e){}
+  fb("PUT",`schools/${sid}/ver`,ts).catch(()=>{});
+}
 const dbGetR=p=>fb("GET",p),dbPutR=(p,v)=>fb("PUT",p,v),dbPatchR=(p,v)=>fb("PATCH",p,v),dbDelR=p=>fb("DELETE",p);
 async function scCall(url,opt){
   let r;try{r=await fetch(url,opt)}catch(e){throw new Error("Script tak pahunch nahi paya. Script URL (/exec wala) aur Deploy me 'Who has access = Anyone' check karo.")}
@@ -962,12 +984,12 @@ const ltxm=async(sts,fn)=>{const d=await idb();return new Promise((res,rej)=>{le
 const rcOk=()=>!!(typeof AUTH!=="undefined"&&AUTH&&AUTH.uid);
 async function rcSave(sid,d){
   if(!rcOk()||!d)return false;
-  const uid=AUTH.uid,pre=uid+"|"+sid+"|",now=Date.now(),{acts:ac,...top}=d,ids=Object.keys(ac||{}),keep=new Set(ids.map(k=>pre+k));
+  const uid=AUTH.uid,pre=uid+"|"+sid+"|",now=Date.now(),{acts:ac,av:avm,...top}=d,ids=Object.keys(ac||{}),keep=new Set(ids.map(k=>pre+k));
   await ltxm(["acts","meta"],(A,M)=>{
     const q=A.getAllKeys(IDBKeyRange.bound(pre,pre+"\uffff"));
     q.onsuccess=()=>{(q.result||[]).forEach(k=>{if(!keep.has(k))A.delete(k)})};
-    ids.forEach(k=>A.put({a:ac[k],aid:k,sid,uid,v:d.ver||0,t:now},pre+k));
-    M.put({sid,uid,top,ids,ver:d.ver||0,syncedAt:now,status:"synced"},uid+"|"+sid);
+    ids.forEach(k=>A.put({a:ac[k],aid:k,sid,uid,v:(avm&&avm[k])||0,t:now},pre+k));
+    M.put({sid,uid,top,ids,ver:d.ver||0,av:avm||{},syncedAt:now,status:"synced"},uid+"|"+sid);
   });
   return true;
 }
@@ -977,7 +999,36 @@ async function rcLoad(sid){
   if(!m||!Array.isArray(m.ids))return null;
   const by={};(await lpre("acts",uid+"|"+sid+"|")).forEach(r=>{by[r.aid]=r.a});
   if(m.ids.some(k=>!by[k]))return null;
-  const d={...m.top,ver:m.ver};if(m.ids.length){d.acts={};m.ids.forEach(k=>{d.acts[k]=by[k]})}
+  const d={...m.top,ver:m.ver};if(m.av)d.av=m.av;if(m.ids.length){d.acts={};m.ids.slice().sort().forEach(k=>{d.acts[k]=by[k]})}
+  return d;
+}
+async function rcPatch(sid,ver,av,ch){
+  if(!rcOk())return false;
+  const uid=AUTH.uid,pre=uid+"|"+sid+"|",now=Date.now();
+  await ltxm(["acts","meta"],(A,M)=>{
+    const g=M.get(uid+"|"+sid);
+    g.onsuccess=()=>{const m=g.result;if(!m)return;const ids=new Set(m.ids);
+      Object.keys(ch).forEach(k=>{if(ch[k]){ids.add(k);A.put({a:ch[k],aid:k,sid,uid,v:av[k]||0,t:now},pre+k)}else{ids.delete(k);A.delete(pre+k)}});
+      M.put({...m,ids:[...ids],ver,av,syncedAt:now,status:"synced"},uid+"|"+sid)};
+  });
+  return true;
+}
+/* Smart pull: ver changed -> read the tiny version map -> download ONLY the activities whose version changed.
+   Returns the updated school (from cache + changes) or null = "can't be sure, do the normal full download". */
+async function smartPull(sid,v){
+  if(!rcOk())return null;
+  const m=await lget("meta",AUTH.uid+"|"+sid);
+  if(!m||!m.av||!Array.isArray(m.ids))return null;
+  const av=await dbGetR(`schools/${sid}/av`);
+  if(!av||av._v!==v||(av._s||0)!==(m.av._s||0))return null;
+  const ch=Object.keys(av).filter(k=>k[0]!=="_"&&av[k]!==m.av[k]);
+  if(!ch.length)return null;
+  const got={};let i=0;
+  await Promise.all(Array.from({length:Math.min(4,ch.length)},async()=>{for(;;){const k=ch[i++];if(k===undefined)return;got[k]=await dbGetR(`schools/${sid}/acts/${k}`)}}));
+  const d=await rcLoad(sid);if(!d)return null;
+  d.acts=d.acts||{};ch.forEach(k=>{if(got[k])d.acts[k]=got[k];else delete d.acts[k]});
+  d.ver=v;d.av=av;
+  await rcPatch(sid,v,av,got);
   return d;
 }
 async function rcStore(sid,d){try{if(await rcSave(sid,d))return}catch(e){}try{await lput("kv","school:"+sid,d)}catch(e){}}
@@ -1005,10 +1056,14 @@ async function refresh(){
   try{
     const v=await dbGetR(`schools/${S.id}/ver`);
     if(v!=null&&v===S.ver)return;
-    const d=await dbGetR("schools/"+S.id);
-    if(!d){if(ROLE==="tl"){toast("Ye school hata diya gaya hai.");logout()}return}
-    if(d.ver==null){d.ver=Date.now();await fb("PUT",`schools/${S.id}/ver`,d.ver)}
-    S.ver=d.ver;S.own=d.own||"";S.ownn=d.ownn||"";if(S.own)OWNC[S.id]=S.own;await rcStore(S.id,d);
+    let d=null,part=false;
+    if(SMART_SYNC&&v!=null){try{d=await smartPull(S.id,v);part=!!d}catch(e){d=null;part=false}}
+    if(!d){
+      d=await dbGetR("schools/"+S.id);
+      if(!d){if(ROLE==="tl"){toast("Ye school hata diya gaya hai.");logout()}return}
+      if(d.ver==null){d.ver=Date.now();await fb("PUT",`schools/${S.id}/ver`,d.ver)}
+    }
+    S.ver=d.ver;S.own=d.own||"";S.ownn=d.ownn||"";if(S.own)OWNC[S.id]=S.own;if(!part)await rcStore(S.id,d);
     const sig=JSON.stringify(d.acts||{}),editing=cur==="setup"&&$("#v-setup").contains(document.activeElement);
     if(sig!==lastSig&&!editing){lastSig=sig;await applyActs(d);if(cur==="photos")renderPhotos();if(cur==="setup")renderSetupActs()}
     if(!editing)Object.keys(DEFS).forEach(k=>{if(d[k]!=null&&k!=="code")S[k]=d[k]});
@@ -1904,7 +1959,7 @@ async function editGate(path){
   if(ROLE!=="admin"||ISDEV||!AUTH)return;
   const m=path.match(/^(?:schools|index)\/([^\/]+)(\/.*)?$/);if(!m)return;
   const sid=m[1],rest=m[2]||"";
-  if(/\/ph\//.test(rest)||rest==="/ver")return;
+  if(/\/ph\//.test(rest)||rest==="/ver"||/^\/av(\/|$)/.test(rest))return;
   let own=(S&&S.id===sid&&S.own!==undefined)?S.own:OWNC[sid];
   if(own===undefined){try{own=(await fb("GET","schools/"+sid+"/own"))||""}catch(e){own=""}if(own)OWNC[sid]=own}
   if(!own||own===AUTH.uid)return;
