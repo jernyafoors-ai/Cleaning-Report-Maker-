@@ -183,6 +183,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 .tile .x,.tile .sw{position:absolute;min-width:24px;height:24px;padding:0 5px;border-radius:12px;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:14px;line-height:1;cursor:pointer;z-index:1}
 .tile .x{top:3px;right:3px}.tile .sw{right:3px;bottom:3px}
 .tile .x[data-arm]{background:var(--bad)}
+.tile .cd{position:absolute;left:4px;bottom:4px;font-size:10px;line-height:14px;background:rgba(0,0,0,.55);color:#9be29b;border-radius:8px;padding:0 4px;z-index:1}
 .tile .pend{position:absolute;left:4px;bottom:4px;font-size:13px;background:rgba(0,0,0,.6);border-radius:8px;padding:0 4px}
 .sb{display:flex;gap:3px}
 .sb button{flex:1;min-width:0;border:1px solid var(--acc);background:transparent;color:var(--acc);border-radius:6px;padding:4px 0;font-size:13px;cursor:pointer}
@@ -295,20 +296,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
-/* Loading overlay fix: the full-screen blurred "Loading..." box (looks like a page reload) is now shown ONLY for requests the user is
-   waiting on. It never appears for background work (version polling, smart pull, pump/upload queue, trash, version bump) nor for
-   small Firebase saves (activity order, rename, add, delete) and token refresh - those already update the screen at once. */
-const _fe=window.fetch.bind(window);
-let BGN=0;
-const quietReq=(u,o)=>{try{
-  if(BGN>0)return true;
-  const s=String((u&&u.url)||u),m=String((o&&o.method)||(u&&u.method)||"GET").toUpperCase(),b=CFG&&CFG.fb?CFG.fb.replace(/\/+$/,""):"";
-  if(b&&s.indexOf(b)===0)return m!=="GET"||/\/(ver|av)(\/[^?]*)?\.json/.test(s);
-  return /\/token\?key=/.test(s);
-}catch(e){return false}};
-window.fetch=(...a)=>{const q=quietReq(a[0],a[1]);if(!q)busy(1);return _fe(...a).finally(()=>{if(!q)busy(-1)})};
-const bgRun=fn=>async function(...a){BGN++;try{return await fn.apply(this,a)}finally{BGN--}};
-refresh=bgRun(refresh);pump=bgRun(pump);pumpTrash=bgRun(pumpTrash);bumpFlush=bgRun(bumpFlush);
+const _fe=window.fetch.bind(window);window.fetch=(...a)=>{busy(1);return _fe(...a).finally(()=>busy(-1))};
 
 /* ================= basics ================= */
 const STAGES=["Before","During","After"],SK=["b","d","a"],MAXP=3;
@@ -733,7 +721,8 @@ async function phMigrateAll(){
 }
 let stWarned=false;
 async function stCheck(){try{const e=await navigator.storage.estimate();if(e.quota&&e.usage/e.quota>.85&&!stWarned){stWarned=true;toast(STORAGE_MSG,9000)}}catch(x){}}
-function phLost(it){try{toast("Ek pending photo ka data device se hat gaya tha, wo upload nahi ho saki. Dobara khichkar daalo.",9000);if(S&&S.id===it.sid){const a=acts.find(x=>x.id===it.aid);if(a)a.p.forEach((l,s)=>{const i=l.findIndex(x=>x.id===it.pid);if(i>=0){l.splice(i,1);paintZone(a,s)}})}}catch(e){}}
+function dropPendingUi(it){try{if(S&&S.id===it.sid){const a=acts.find(x=>x.id===it.aid);if(a)a.p.forEach((l,s)=>{const i=l.findIndex(x=>x.id===it.pid);if(i>=0){l.splice(i,1);paintZone(a,s)}})}}catch(e){}}
+function phLost(it){try{toast("Ek pending photo ka data device se hat gaya tha, wo upload nahi ho saki. Dobara khichkar daalo.",9000)}catch(e){}dropPendingUi(it)}
 async function clearPhotoCache(){
   const qs=new Set((await lall("queue")).map(x=>x.pid));
   for(const k of await lkeys("photos"))if(!qs.has(k))await ldel("photos",k);
@@ -787,33 +776,94 @@ async function touchIndex(sid){
 }
 let pumping=false;
 let lastErr="";
-async function updBadge(err){
-  let n=0;try{n=(await lall("queue")).length}catch(e){}
-  $("#sync").textContent=!navigator.onLine?"⚠ offline":n?(err?"⚠ ":"⏳ ")+n:"☁ synced";
+/* ---- Stage 6: offline changes (delete / rotate of photos already uploaded) + sync status.
+   Pending changes live in IndexedDB store "meta" (keys "op:uid|type:photoId"), so they survive restart and are replayed when internet returns.
+   Before applying, the server copy is checked: if another device already changed/removed that photo, the server wins and the user is told. ---- */
+const SYNC={dl:0,local:false,rfErr:""};
+const OPM=new Map();
+const isNet=e=>!navigator.onLine||!!(e&&(e.name==="TypeError"||/Failed to fetch|NetworkError|Load failed|^Database error 5/i.test(e.message||"")));
+const opKey=op=>"op:"+op.uid+"|"+op.type+":"+op.pid;
+async function opsLoad(){OPM.clear();if(!rcOk())return;try{(await lpre("meta","op:"+AUTH.uid+"|")).forEach(o=>OPM.set(o.pid,o))}catch(e){}}
+async function opPut(op){const old=OPM.get(op.pid);if(old&&old.type!==op.type)await ldel("meta",opKey(old));OPM.set(op.pid,op);await lput("meta",opKey(op),op)}
+async function opDrop(op){OPM.delete(op.pid);await ldel("meta",opKey(op))}
+const opBase=(a,s,ph,type)=>({type,uid:AUTH.uid,sid:S.id,aid:a.id,st:SK[s],pid:ph.id,d:ph.d,t:Date.now()});
+async function opQueueDel(a,s,ph){await opPut(opBase(a,s,ph,"del"))}
+async function opQueueRot(a,s,ph,rot,base){
+  const ex=OPM.get(ph.id),b=ex&&ex.type==="rot"?ex.base:base;
+  if((rot%360)===(b%360)){if(ex&&ex.type==="rot")await opDrop(ex);return}
+  await opPut({...opBase(a,s,ph,"rot"),t:ex&&ex.type==="rot"?ex.t:Date.now(),r:rot,base:b});
 }
-$("#sync").onclick=async()=>{toast("Retry ho raha hai…",8000);await pump();toast(lastErr?"Upload error: "+lastErr:"Sab sync ho gaya ✓",lastErr?10000:2500)};
-async function pump(){
-  if(pumping||!cfgOk()||!ROLE)return;pumpTrash();pumping=true;let err=false;
+const opOk=op=>!!AUTH&&op.uid===AUTH.uid&&(ROLE!=="tl"||!S||S.id===op.sid);
+async function opsRun(){
+  for(const op of [...OPM.values()].sort((x,y)=>x.t-y.t)){
+    if(!opOk(op))continue;
+    const path=`schools/${op.sid}/acts/${op.aid}/ph/${op.st}/${op.pid}`;
+    try{
+      const cur=await dbGetR(path);
+      if(op.type==="del"){if(cur){await dbDelR(path);trashLater(cur.d||op.d);touchIndex(op.sid)}}
+      else if(!cur)toast("Ek photo dusre device se hata di gayi thi, isliye aapka offline change nahi laga.",9000);
+      else if((cur.r||0)===op.r){}
+      else if((cur.r||0)!==op.base)toast("Ek photo ki rotation dusre device se badli thi, isliye aapka offline rotation nahi lagaya.",9000);
+      else await dbPatchR(path,{r:op.r});
+      await opDrop(op);
+    }catch(e){
+      if(isNet(e))throw e;
+      await opDrop(op);toast("Aapka offline change server ne nahi manaa (haq nahi hai).",9000);
+    }
+  }
+}
+async function updBadge(){
+  let n=0;try{n=(await lall("queue")).length}catch(e){}
+  const p=n+OPM.size,b=$("#sync");
+  if(!p&&!SYNC.rfErr)lastErr="";
+  let t,c=p;
+  if(!navigator.onLine)t="⚠ offline";
+  else if((lastErr&&p)||SYNC.rfErr)t="⚠ sync fail";
+  else if(pumping||SYNC.dl)t="🔄 sync ho raha hai";
+  else if(SYNC.local)t="📂 local data",c=0;
+  else if(p)t="⏳",c=p;
+  else t="☁ synced";
+  b.textContent=t;if(c)b.append(el("span",{textContent:(t==="⏳"?" ":" · ")+c}));
+}
+$("#sync").onclick=async()=>{toast("Retry ho raha hai…",8000);await pump();await refresh().catch(()=>{});toast(lastErr?"Upload error: "+lastErr:"Sab sync ho gaya ✓",lastErr?10000:2500)};
+function pump(){
+  if(navigator.locks&&navigator.locks.request)return navigator.locks.request("dc-pump",{ifAvailable:true},l=>l?pumpRun():undefined).catch(()=>{});
+  return pumpRun();
+}
+async function pumpRun(){
+  if(pumping||!cfgOk()||!ROLE||!navigator.onLine)return;pumpTrash();pumping=true;let err=false;updBadge();
   try{
-    for(;;){
+    try{await opsRun()}catch(e){err=true;lastErr=e.message||String(e)}
+    for(;!err;){
       const items=(await lall("queue")).sort((a,b)=>a.t-b.t);
       if(!items.length)break;
       const it=items[0];
       try{
         const nm=await dbGetR(`schools/${it.sid}/acts/${it.aid}/name`);
-        if(nm==null){await ldel("queue",it.pid);continue}
-        const c=await lget("photos",it.pid),pu=c?await phUrl(c):(urlMem.get(it.pid)||null);
-        if(!pu){await ldel("queue",it.pid);phLost(it);continue}
-        if(!c)phPut(it.pid,pu,{w:it.w,h:it.h,d:null});
-        const r=await sc({action:"upload",sid:it.sid,school:it.sname,name:it.pid+".jpg",data:pu.split(",")[1]});
-        const qi=await lget("queue",it.pid);if(!qi){trashLater(r.id);continue}
-        await dbPutR(`schools/${it.sid}/acts/${it.aid}/ph/${it.st}/${it.pid}`,{d:r.id,t:it.t,w:it.w,h:it.h,r:it.r||0,...(AREAS.includes(qi.ar)?{ar:qi.ar}:{})});
-        await ldel("queue",it.pid);lastErr="";phSetD(it.pid,r.id);
-        if(S&&S.id===it.sid){const a=acts.find(x=>x.id===it.aid),ph=a&&a.p.flat().find(x=>x.id===it.pid);if(ph){ph.pending=false;ph.d=r.id;const s=a.p.findIndex(l=>l.includes(ph));paintZone(a,s)}}
+        if(nm==null){await ldel("queue",it.pid);dropPendingUi(it);toast("Ek activity dusre device se hata di gayi thi, uski pending photo upload nahi hui.",9000);continue}
+        let qi=await lget("queue",it.pid);if(!qi)continue;
+        let did=qi.d||null;
+        if(!did){
+          const c=await lget("photos",it.pid),pu=c?await phUrl(c):(urlMem.get(it.pid)||null);
+          if(!pu){await ldel("queue",it.pid);phLost(it);continue}
+          if(!c)phPut(it.pid,pu,{w:it.w,h:it.h,d:null});
+          const r=await sc({action:"upload",sid:it.sid,school:it.sname,name:it.pid+".jpg",data:pu.split(",")[1]});
+          const q2=await lget("queue",it.pid);if(!q2){trashLater(r.id);continue}
+          qi={...q2,d:r.id};await lput("queue",it.pid,qi);did=r.id;
+        }
+        let ar=AREAS.includes(qi.ar)?qi.ar:null;
+        if(ar){
+          const cur=(await dbGetR(`schools/${it.sid}/acts/${it.aid}/ph/${it.st}`))||{};
+          const list=Object.entries(cur).filter(([id,v])=>v&&id!==it.pid).map(([id,v])=>({id,t:v.t||0,ar:v.ar}));
+          if(slots(list)[AREAS.indexOf(ar)]){ar=null;toast("Is slot ki photo dusre device se pehle aa gayi thi. Aapki photo bina area ke save hui hai, admin se sahi jagah lagwao.",12000)}
+        }
+        await dbPutR(`schools/${it.sid}/acts/${it.aid}/ph/${it.st}/${it.pid}`,{d:did,t:it.t,w:it.w,h:it.h,r:qi.r||0,...(ar?{ar}:{})});
+        await ldel("queue",it.pid);lastErr="";phSetD(it.pid,did);
+        if(S&&S.id===it.sid){const a=acts.find(x=>x.id===it.aid),ph=a&&a.p.flat().find(x=>x.id===it.pid);if(ph){ph.pending=false;ph.d=did;if(!ar)ph.ar=null;const s=a.p.findIndex(l=>l.includes(ph));paintZone(a,s)}}
         touchIndex(it.sid);
       }catch(e){err=true;lastErr=e.message||String(e);break}
     }
-  }finally{pumping=false;updBadge(err)}
+  }finally{pumping=false;updBadge()}
 }
 async function addFiles(a,s,files,area){
   let imgs=files.filter(f=>f.type.startsWith("image/"));
@@ -867,7 +917,10 @@ async function delPhoto(a,s,ph){
     if(ph.pending)await ldel("queue",ph.id);
     else{await dbDelR(`schools/${S.id}/acts/${a.id}/ph/${SK[s]}/${ph.id}`);trashLater(ph.d);touchIndex(S.id)}
     await ldel("photos",ph.id);urlMem.delete(ph.id);updBadge();
-  }catch(e){a.p[s]=keep;paintZone(a,s);toast("Delete nahi hua (internet check karo): "+e.message)}
+  }catch(e){
+    if(!ph.pending&&isNet(e)&&rcOk()){try{await opQueueDel(a,s,ph);await ldel("photos",ph.id);urlMem.delete(ph.id);toast("Offline: delete internet aate hi ho jayega.");updBadge();return}catch(x){}}
+    a.p[s]=keep;paintZone(a,s);toast("Delete nahi hua (internet check karo): "+e.message)
+  }
 }
 
 /* ================= photo boxes ================= */
@@ -946,7 +999,7 @@ function paintZone(a,s){
     const im=new Image();if(ph.r)im.style.transform="rotate("+ph.r+"deg)";im.alt=alt;
     if(ph.url)im.src=ph.url;else{t.classList.add("ld");lim(()=>ensureUrl(ph)).then(()=>paintZone(a,s)).catch(()=>{t.classList.add("bad");t.title="Photo load nahi hui"})}
     const x=el("button",{type:"button",textContent:"×",className:"x"});x.setAttribute("aria-label","Delete photo");arm(x,()=>delPhoto(a,s,ph),"Del?");
-    t.append(im,x);if(ph.pending)t.append(el("span",{className:"pend",textContent:"⏳"}));
+    t.append(im,x);if(ph.pending)t.append(el("span",{className:"pend",textContent:"⏳"}));else if(ph.url)t.append(el("span",{className:"cd",textContent:"✓",title:tr("Cached photo available")}));
   };
   AREAS.forEach((ar,i)=>{
     const ph=sl[i],locked=!ph&&s>0&&!beforeHas(a,i);
@@ -1051,24 +1104,28 @@ async function applyActs(d){
   acts=Object.entries(d.acts||{}).map(([id,a])=>({id,name:a.name||"",ord:a.ord||0,
     p:SK.map(k=>Object.entries((a.ph&&a.ph[k])||{}).filter(([_,v])=>v).map(([pid,v])=>({id:pid,d:v.d,t:v.t||0,w:v.w||600,h:v.h||600,r:v.r||0,ar:AREAS.includes(v.ar)?v.ar:null,url:urlMem.get(pid)||null})))})).sort((x,y)=>x.ord-y.ord);
   q.forEach(it=>{const a=acts.find(x=>x.id===it.aid),s=SK.indexOf(it.st);if(a&&s>=0&&!a.p[s].some(x=>x.id===it.pid))a.p[s].push({id:it.pid,d:null,t:it.t,w:it.w,h:it.h,r:it.r||0,ar:AREAS.includes(it.ar)?it.ar:null,url:urlMem.get(it.pid)||null,pending:true})});
+  if(OPM.size)acts.forEach(a=>a.p.forEach(l=>{for(let i=l.length-1;i>=0;i--){const o=OPM.get(l[i].id);if(!o||o.sid!==S.id||o.aid!==a.id)continue;if(o.type==="del")l.splice(i,1);else if(o.type==="rot")l[i].r=o.r}}));
   acts.forEach(a=>a.p.forEach(l=>l.sort((x,y)=>x.t-y.t)));
 }
 async function openSchool(sid){
+  try{await opsLoad()}catch(e){}
   let d,cached=null,legacy=false;try{cached=await rcLoad(sid)}catch(e){}
   if(!cached){try{cached=await lget("kv","school:"+sid);legacy=!!cached}catch(e){}}
   try{
-    if(cached){d=cached;if(legacy)rcStore(sid,cached);setTimeout(()=>refresh().catch(()=>{}),80)}
+    if(cached){d=cached;SYNC.local=true;updBadge();if(legacy)rcStore(sid,cached);setTimeout(()=>refresh().catch(()=>{}),80)}
     else{d=await dbGetR("schools/"+sid);if(d){if(d.ver==null){d.ver=Date.now();await fb("PUT",`schools/${sid}/ver`,d.ver)}await rcStore(sid,d)}}
   }catch(e){d=cached;if(!d)throw e;toast("Offline: pichli saved list dikh rahi hai.")}
   if(!d)throw new Error("School nahi mila");
   S={id:sid,...DEFS,ver:d.ver||0};S.own=d.own||"";S.ownn=d.ownn||"";Object.keys(DEFS).forEach(k=>{if(d[k]!=null)S[k]=d[k]});
   await applyActs(d);lastSig=JSON.stringify(d.acts||{});
 }
-async function refresh(){
+async function refresh(){try{await refreshRun()}finally{SYNC.dl=0;SYNC.local=false;updBadge()}}
+async function refreshRun(){
   if(!S||!ROLE||document.hidden||!cfgOk())return;
   try{
-    const v=await dbGetR(`schools/${S.id}/ver`);
+    const v=await dbGetR(`schools/${S.id}/ver`);SYNC.rfErr="";
     if(v!=null&&v===S.ver)return;
+    SYNC.dl=1;updBadge();
     let d=null,part=false;
     if(SMART_SYNC&&v!=null){try{d=await smartPull(S.id,v);part=!!d}catch(e){d=null;part=false}}
     if(!d){
@@ -1080,11 +1137,11 @@ async function refresh(){
     const sig=JSON.stringify(d.acts||{}),editing=cur==="setup"&&$("#v-setup").contains(document.activeElement);
     if(sig!==lastSig&&!editing){lastSig=sig;await applyActs(d);if(cur==="photos")renderPhotos();if(cur==="setup")renderSetupActs()}
     if(!editing)Object.keys(DEFS).forEach(k=>{if(d[k]!=null&&k!=="code")S[k]=d[k]});
-  }catch(e){if(ROLE==="tl"&&/^Permission/.test(e.message)){toast("Aapka access band kar diya gaya hai.",6000);logout()}}
+  }catch(e){SYNC.rfErr=isNet(e)?"":(e.message||"error");if(ROLE==="tl"&&/^Permission/.test(e.message)){toast("Aapka access band kar diya gaya hai.",6000);logout()}}
 }
 async function syncNow(){closeMenu();await pump();await refresh();if(cur==="dash")loadDash(true);toast("Sync ho gaya ✓")}
 (function loop(){setTimeout(async()=>{try{await refresh()}catch(e){}loop()},pollDelay())})();setInterval(pump,30000);
-addEventListener("online",()=>{pump();updBadge()});addEventListener("offline",updBadge);
+addEventListener("online",()=>{pump();refresh().catch(()=>{});updBadge()});addEventListener("offline",()=>updBadge());
 
 /* ================= navigation + side menu ================= */
 const VIEWS=["login","dash","new","photos","prev","setup","logos","admins","examples","sys"];
@@ -1622,10 +1679,13 @@ async function rotUrl(ph){
   return ph.vr[rot]=c.toDataURL("image/jpeg",.85);
 }
 async function setRot(a,s,ph,rot){
-  ph.r=rot;
+  const old=ph.r||0;ph.r=rot;
   try{
     if(ph.pending){const it=await lget("queue",ph.id);if(it)await lput("queue",ph.id,{...it,r:rot})}
-    else await dbPatchR(`schools/${S.id}/acts/${a.id}/ph/${SK[s]}/${ph.id}`,{r:rot});
+    else{
+      try{await dbPatchR(`schools/${S.id}/acts/${a.id}/ph/${SK[s]}/${ph.id}`,{r:rot});const ex=OPM.get(ph.id);if(ex&&ex.type==="rot")await opDrop(ex)}
+      catch(e){if(isNet(e)&&rcOk()){await opQueueRot(a,s,ph,rot,old);toast("Offline: rotation internet aate hi save hogi.");updBadge()}else throw e}
+    }
   }catch(e){toast("Rotation save nahi hua: "+e.message)}
   paintZone(a,s);
 }
@@ -1923,6 +1983,7 @@ Object.assign(I18N,{
 AREAS.forEach(L=>{["Pehle Before X lo","Area X"].forEach(k=>{I18N[k.replace("X",L)]=I18N[k].map(v=>v.replace("X",L))})});
 Object.assign(I18N,{"Is browser me data save nahi ho pa raha. Chrome me kholo ya Home Screen se app chalao.": ["This browser cannot save data. Open in Chrome or run the app from the Home Screen.", "لا يستطيع هذا المتصفح حفظ البيانات. افتح التطبيق في Chrome أو من الشاشة الرئيسية.", "इस ब्राउज़र में डेटा सेव नहीं हो पा रहा। Chrome में खोलो या Home Screen से ऐप चलाओ।", "यो ब्राउजरमा डेटा सेभ हुन सकेन। Chrome मा खोल्नुहोस् वा Home Screen बाट एप चलाउनुहोस्।", "এই ব্রাউজারে ডেটা সেভ হচ্ছে না। Chrome-এ খুলুন বা Home Screen থেকে অ্যাপ চালান।", "இந்த உலாவியில் தரவைச் சேமிக்க முடியவில்லை. Chrome-ல் திறக்கவும் அல்லது Home Screen-இலிருந்து ஆப்பை இயக்கவும்."], "App ki dusri window band karo, tabhi update poora hoga.": ["Close the other app window to finish the update.", "أغلق نافذة التطبيق الأخرى لإكمال التحديث.", "ऐप की दूसरी विंडो बंद करो, तभी अपडेट पूरा होगा।", "एपको अर्को विन्डो बन्द गर्नुहोस्, तब मात्र अपडेट पूरा हुन्छ।", "অ্যাপের অন্য উইন্ডোটি বন্ধ করুন, তবেই আপডেট সম্পূর্ণ হবে।", "புதுப்பிப்பு முடிய ஆப்பின் மற்ற சாளரத்தை மூடவும்."]});
 Object.assign(I18N,{"Phone ki storage lagbhag bhar gayi hai. Menu → Is device ka storage me jaakar Photo cache saaf karo.": ["Phone storage is almost full. Go to Menu → This device's storage and clear the photo cache.", "مساحة الهاتف شبه ممتلئة. اذهب إلى القائمة ← تخزين هذا الجهاز وامسح ذاكرة الصور المؤقتة.", "फ़ोन की स्टोरेज लगभग भर गई है। Menu → इस डिवाइस का स्टोरेज में जाकर फ़ोटो कैश साफ़ करो।", "फोनको स्टोरेज लगभग भरिएको छ। Menu → यो डिभाइसको स्टोरेजमा गएर फोटो क्यास सफा गर्नुहोस्।", "ফোনের স্টোরেজ প্রায় ভরে গেছে। Menu → এই ডিভাইসের স্টোরেজে গিয়ে ফটো ক্যাশ পরিষ্কার করুন।", "தொலைபேசி சேமிப்பு கிட்டத்தட்ட நிரம்பிவிட்டது. Menu → இந்த சாதனத்தின் சேமிப்பகம் சென்று புகைப்பட கேச்சை அழிக்கவும்."], "Cache saaf. Pending upload wali photos safe hain.": ["Cache cleared. Photos waiting to upload are safe.", "تم مسح الذاكرة المؤقتة. الصور المنتظرة للرفع آمنة.", "कैश साफ़ हो गया। अपलोड के इंतज़ार वाली फ़ोटो सुरक्षित हैं।", "क्यास सफा भयो। अपलोड पर्खिरहेका फोटोहरू सुरक्षित छन्।", "ক্যাশ পরিষ্কার হয়েছে। আপলোডের অপেক্ষায় থাকা ছবিগুলো নিরাপদ।", "கேச் அழிக்கப்பட்டது. பதிவேற்றத்திற்காக காத்திருக்கும் புகைப்படங்கள் பாதுகாப்பாக உள்ளன."], "Ek pending photo ka data device se hat gaya tha, wo upload nahi ho saki. Dobara khichkar daalo.": ["A pending photo's data was missing from this device, so it could not be uploaded. Please take it again.", "بيانات صورة معلّقة مفقودة من هذا الجهاز لذلك تعذّر رفعها. التقطها مرة أخرى.", "एक पेंडिंग फ़ोटो का डेटा डिवाइस से हट गया था, इसलिए वह अपलोड नहीं हो सकी। उसे दोबारा खींचो।", "एउटा पेन्डिङ फोटोको डेटा यन्त्रबाट हराएको थियो, त्यसैले अपलोड हुन सकेन। फेरि खिच्नुहोस्।", "একটি পেন্ডিং ছবির ডেটা ডিভাইস থেকে হারিয়ে গেছে, তাই আপলোড হয়নি। আবার তুলুন।", "நிலுவையில் இருந்த ஒரு புகைப்படத்தின் தரவு சாதனத்தில் இல்லை, அதனால் பதிவேற்ற முடியவில்லை. மீண்டும் எடுக்கவும்."]});
+Object.assign(I18N,{"🔄 sync ho raha hai": ["🔄 syncing…", "🔄 جارٍ المزامنة…", "🔄 सिंक हो रहा है", "🔄 सिंक हुँदैछ", "🔄 সিঙ্ক হচ্ছে", "🔄 ஒத்திசைக்கிறது"], "📂 local data": ["📂 local data", "📂 بيانات محلية", "📂 लोकल डेटा", "📂 स्थानीय डेटा", "📂 লোকাল ডেটা", "📂 உள்ளூர் தரவு"], "⚠ sync fail": ["⚠ sync failed", "⚠ فشلت المزامنة", "⚠ सिंक फेल", "⚠ सिंक असफल", "⚠ সিঙ্ক ব্যর্থ", "⚠ ஒத்திசைவு தோல்வி"], "Cached photo available": ["Cached photo available", "الصورة محفوظة على الجهاز", "फ़ोटो डिवाइस में सेव है", "फोटो यन्त्रमा सेभ छ", "ছবি ডিভাইসে সেভ আছে", "புகைப்படம் சாதனத்தில் சேமிக்கப்பட்டுள்ளது"], "Offline: delete internet aate hi ho jayega.": ["Offline: the delete will happen when internet returns.", "غير متصل: سيتم الحذف عند عودة الإنترنت.", "ऑफ़लाइन: इंटरनेट आते ही डिलीट हो जाएगा।", "अफलाइन: इन्टरनेट आउनासाथ मेटिनेछ।", "অফলাইন: ইন্টারনেট এলেই ডিলিট হবে।", "ஆஃப்லைன்: இணையம் வந்ததும் நீக்கப்படும்."], "Offline: rotation internet aate hi save hogi.": ["Offline: the rotation will be saved when internet returns.", "غير متصل: سيتم حفظ التدوير عند عودة الإنترنت.", "ऑफ़लाइन: इंटरनेट आते ही रोटेशन सेव हो जाएगा।", "अफलाइन: इन्टरनेट आउनासाथ रोटेसन सेभ हुनेछ।", "অফলাইন: ইন্টারনেট এলেই রোটেশন সেভ হবে।", "ஆஃப்லைன்: இணையம் வந்ததும் சுழற்சி சேமிக்கப்படும்."], "Ek photo dusre device se hata di gayi thi, isliye aapka offline change nahi laga.": ["A photo had been removed from another device, so your offline change was not applied.", "تمت إزالة صورة من جهاز آخر، لذلك لم يُطبَّق تغييرك دون اتصال.", "एक फ़ोटो दूसरे डिवाइस से हटा दी गई थी, इसलिए आपका ऑफ़लाइन बदलाव नहीं लगा।", "एउटा फोटो अर्को डिभाइसबाट हटाइएको थियो, त्यसैले तपाईंको अफलाइन परिवर्तन लागू भएन।", "একটি ছবি অন্য ডিভাইস থেকে মুছে ফেলা হয়েছিল, তাই আপনার অফলাইন পরিবর্তন প্রয়োগ হয়নি।", "ஒரு புகைப்படம் வேறு சாதனத்திலிருந்து நீக்கப்பட்டிருந்தது, எனவே உங்கள் ஆஃப்லைன் மாற்றம் பயன்படுத்தப்படவில்லை."], "Ek photo ki rotation dusre device se badli thi, isliye aapka offline rotation nahi lagaya.": ["A photo's rotation was changed on another device, so your offline rotation was not applied.", "تم تغيير تدوير صورة من جهاز آخر، لذلك لم يُطبَّق تدويرك دون اتصال.", "एक फ़ोटो का रोटेशन दूसरे डिवाइस से बदला गया था, इसलिए आपका ऑफ़लाइन रोटेशन नहीं लगाया।", "एउटा फोटोको रोटेसन अर्को डिभाइसबाट बदलिएको थियो, त्यसैले तपाईंको अफलाइन रोटेसन लागू भएन।", "একটি ছবির রোটেশন অন্য ডিভাইস থেকে বদলানো হয়েছিল, তাই আপনার অফলাইন রোটেশন প্রয়োগ হয়নি।", "ஒரு புகைப்படத்தின் சுழற்சி வேறு சாதனத்தில் மாற்றப்பட்டது, எனவே உங்கள் ஆஃப்லைன் சுழற்சி பயன்படுத்தப்படவில்லை."], "Ek activity dusre device se hata di gayi thi, uski pending photo upload nahi hui.": ["An activity had been removed from another device, so its pending photo was not uploaded.", "تمت إزالة نشاط من جهاز آخر، لذلك لم تُرفع صورته المعلّقة.", "एक एक्टिविटी दूसरे डिवाइस से हटा दी गई थी, इसलिए उसकी पेंडिंग फ़ोटो अपलोड नहीं हुई।", "एउटा गतिविधि अर्को डिभाइसबाट हटाइएको थियो, त्यसैले त्यसको पेन्डिङ फोटो अपलोड भएन।", "একটি অ্যাক্টিভিটি অন্য ডিভাইস থেকে মুছে ফেলা হয়েছিল, তাই তার পেন্ডিং ছবি আপলোড হয়নি।", "ஒரு செயல்பாடு வேறு சாதனத்திலிருந்து நீக்கப்பட்டிருந்தது, எனவே அதன் நிலுவை புகைப்படம் பதிவேற்றப்படவில்லை."], "Is slot ki photo dusre device se pehle aa gayi thi. Aapki photo bina area ke save hui hai, admin se sahi jagah lagwao.": ["Another device had already filled this slot. Your photo was saved without an area; ask the admin to place it correctly.", "جهاز آخر ملأ هذا الموضع بالفعل. حُفظت صورتك بدون منطقة؛ اطلب من المشرف وضعها في المكان الصحيح.", "इस स्लॉट की फ़ोटो दूसरे डिवाइस से पहले आ गई थी। आपकी फ़ोटो बिना एरिया के सेव हुई है, एडमिन से सही जगह लगवाओ।", "यो स्लट अर्को डिभाइसले पहिले नै भरिसकेको थियो। तपाईंको फोटो क्षेत्र बिना सेभ भयो, एडमिनलाई सही ठाउँमा राख्न लगाउनुहोस्।", "এই স্লটটি অন্য ডিভাইস আগেই ভরে দিয়েছিল। আপনার ছবি এলাকা ছাড়া সেভ হয়েছে, অ্যাডমিনকে দিয়ে সঠিক জায়গায় বসান।", "இந்த இடத்தை வேறு சாதனம் ஏற்கனவே நிரப்பியிருந்தது. உங்கள் புகைப்படம் பகுதி இல்லாமல் சேமிக்கப்பட்டது; சரியான இடத்தில் வைக்க நிர்வாகியிடம் கேளுங்கள்."], "Aapka offline change server ne nahi manaa (haq nahi hai).": ["The server did not accept your offline change (no permission).", "لم يقبل الخادم تغييرك دون اتصال (لا توجد صلاحية).", "सर्वर ने आपका ऑफ़लाइन बदलाव नहीं माना (अनुमति नहीं है)।", "सर्भरले तपाईंको अफलाइन परिवर्तन मानेन (अनुमति छैन)।", "সার্ভার আপনার অফলাইন পরিবর্তন গ্রহণ করেনি (অনুমতি নেই)।", "சர்வர் உங்கள் ஆஃப்லைன் மாற்றத்தை ஏற்கவில்லை (அனுமதி இல்லை)."]});
 function tr(s){
   if(LANG==="hg")return s;
   const m=s.match(/^(\s*)([\s\S]*?)(\s*)$/),t=m[2];if(!t)return s;

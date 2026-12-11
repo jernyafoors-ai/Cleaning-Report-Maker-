@@ -352,6 +352,8 @@ async function dbInit(){
     if(!(await lget("meta","probe")))throw new Error("probe");
     await ldel("meta","probe");
   }catch(e){if(DBST.ok!==false||!DBST.err)DBST.ok=false;DBST.err=DBST.err||(e&&(e.name||e.message))||"db";if(!DBST.blocked){try{toast("Is browser me data save nahi ho pa raha. Chrome me kholo ya Home Screen se app chalao.",9000)}catch(x){}}}
+  try{const pb=new Blob(["blobprobe"],{type:"text/plain"});await lput("meta","probeb",{b:pb});const rb=await lget("meta","probeb");DBST.caps.blobIdb=!!(rb&&rb.b&&rb.b.size===9&&(await rb.b.arrayBuffer()).byteLength===9);await ldel("meta","probeb")}catch(e){DBST.caps.blobIdb=false}
+  phBlobOk=DBST.caps.blobIdb!==false;
   try{if(n.storage&&n.storage.persisted)DBST.persisted=await n.storage.persisted()}catch(e){}
   return DBST;
 }
@@ -388,8 +390,30 @@ let LOWDATA=!!LS.get("lowdata"),lastAct=Date.now();
 ["pointerdown","keydown","touchstart"].forEach(ev=>addEventListener(ev,()=>{lastAct=Date.now()},{passive:true}));
 async function loadLowData(){try{LOWDATA=!!(await dbGetR("config/lowdata"));LS.set("lowdata",LOWDATA)}catch(e){}}
 function pollDelay(){let d=LOWDATA?300000:40000;if(Date.now()-lastAct>300000)d*=3;return d}
-const bumpT={};
-function bump(path){const m=path.match(/^schools\/([^\/]+)(\/.*)?$/);if(!m||m[2]==="/ver")return;clearTimeout(bumpT[m[1]]);bumpT[m[1]]=setTimeout(()=>fb("PUT","schools/"+m[1]+"/ver",Date.now()).catch(()=>{}),300)}
+const SMART_SYNC=true;   /* false = always download the whole school on change (old behaviour) */
+const bumpT={},bumpA={},bumpS={};
+/* Version bookkeeping. av[aid]=time of last change inside that activity, av._s=school settings/structure changed,
+   av._v=the same time as ver when the LAST writer was this (new) app. A reader trusts the small map only if av._v===ver. */
+function bump(path){
+  const m=path.match(/^schools\/([^\/]+)(\/.*)?$/);if(!m||m[2]==="/ver"||(m[2]&&/^\/av(\/|$)/.test(m[2])))return;
+  const sid=m[1],a=m[2]&&m[2].match(/^\/acts\/([^\/]+)(\/.*)?$/);
+  if(a)(bumpA[sid]=bumpA[sid]||new Set()).add(a[1]);else bumpS[sid]=true;
+  clearTimeout(bumpT[sid]);bumpT[sid]=setTimeout(()=>bumpFlush(sid),300);
+}
+async function bumpFlush(sid){
+  const aids=[...(bumpA[sid]||[])];let sf=!!bumpS[sid];delete bumpA[sid];delete bumpS[sid];
+  const ts=Date.now();
+  try{
+    const [cv,cu]=await Promise.all([fb("GET",`schools/${sid}/ver`),fb("GET",`schools/${sid}/av/_v`)]);
+    if(cv==null||cv!==cu)sf=true;
+  }catch(e){sf=true}
+  try{
+    const w=aids.map(a=>fb("PUT",`schools/${sid}/av/${a}`,ts));if(sf)w.push(fb("PUT",`schools/${sid}/av/_s`,ts));
+    const r=await Promise.allSettled(w);
+    if(!r.some(x=>x.status==="rejected"))await fb("PUT",`schools/${sid}/av/_v`,ts);
+  }catch(e){}
+  fb("PUT",`schools/${sid}/ver`,ts).catch(()=>{});
+}
 const dbGetR=p=>fb("GET",p),dbPutR=(p,v)=>fb("PUT",p,v),dbPatchR=(p,v)=>fb("PATCH",p,v),dbDelR=p=>fb("DELETE",p);
 async function scCall(url,opt){
   let r;try{r=await fetch(url,opt)}catch(e){throw new Error("Script tak pahunch nahi paya. Script URL (/exec wala) aur Deploy me 'Who has access = Anyone' check karo.")}
@@ -646,13 +670,93 @@ async function buildPdf(){
 
 
 /* ================= photos: cache, upload queue ================= */
+/* ---- Stage 4: photo cache. On disk = Blob (ArrayBuffer if the browser can't keep Blobs reliably). In memory = data-URL, so the
+   report / PDF / Word code is unchanged. Record: {v:2,blob|ab,type,w,h,d:<Drive file id = photo version>,t,sz}. Old records {url,w,h} still work and
+   are converted in the background only after the copy is verified byte-for-byte (the original is restored if the check fails). ---- */
+const STORAGE_MSG="Phone ki storage lagbhag bhar gayi hai. Menu → Is device ka storage me jaakar Photo cache saaf karo.";
+let phBlobOk=null;
+function d2b(u){const i=u.indexOf(","),m=(/^data:([^;,]+)/.exec(u)||[])[1]||"image/jpeg",bin=atob(u.slice(i+1)),a=new Uint8Array(bin.length);for(let k=0;k<bin.length;k++)a[k]=bin.charCodeAt(k);return new Blob([a],{type:m})}
+const b2d=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(b)});
+async function phRec(url,o){
+  if(phBlobOk===null&&window.dbInitP)try{await window.dbInitP}catch(e){}
+  const b=d2b(url),r={v:2,type:b.type,w:o.w,h:o.h,d:o.d==null?null:o.d,t:o.t||Date.now(),sz:b.size};
+  if(phBlobOk!==false)r.blob=b;else r.ab=await b.arrayBuffer();
+  return r;
+}
+const phSize=c=>c?(c.blob?c.blob.size:c.ab?c.ab.byteLength:typeof c.url==="string"?c.url.length:0):0;
+async function phUrl(c){if(typeof c.url==="string")return c.url;return b2d(c.blob||new Blob([c.ab],{type:c.type||"image/jpeg"}))}
+async function phVerify(blob){
+  try{const bm=await createImageBitmap(blob),ok=bm.width>0&&bm.height>0;if(bm.close)bm.close();return ok}catch(e){}
+  return new Promise(res=>{const u=URL.createObjectURL(blob),i=new Image();i.onload=()=>{URL.revokeObjectURL(u);res(i.naturalWidth>0)};i.onerror=()=>{URL.revokeObjectURL(u);res(false)};i.src=u});
+}
+function phWarn(e){if(e&&(e.name==="QuotaExceededError"||e.code===22)&&(!phWarn.t||Date.now()-phWarn.t>60000)){phWarn.t=Date.now();toast(STORAGE_MSG,9000)}}
+async function phPut(pid,url,o,strict){
+  try{await lput("photos",pid,await phRec(url,o));return true}
+  catch(e){if(strict)throw e;phWarn(e);return false}
+}
+async function phSetD(pid,d){try{await ltxm(["photos"],P=>{const g=P.get(pid);g.onsuccess=()=>{const c=g.result;if(c&&c.d!==d)P.put({...c,d},pid)}})}catch(e){}}
+async function phMigrate(pid){
+  const rec=await lget("photos",pid);
+  if(!rec||typeof rec.url!=="string")return false;
+  let n;try{n=await phRec(rec.url,{w:rec.w,h:rec.h,d:rec.d,t:rec.t})}catch(e){return false}
+  const exp=Math.floor((rec.url.length-rec.url.indexOf(",")-1)*3/4);
+  if(!n.sz||Math.abs(n.sz-exp)>3)return false;
+  let ok=false;
+  await ltxm(["photos"],P=>{const g=P.get(pid);g.onsuccess=()=>{const cur=g.result;if(cur&&cur.url===rec.url){P.put(n,pid);ok=true}}});
+  if(!ok)return false;
+  if(phSize(await lget("photos",pid))!==n.sz){await lput("photos",pid,rec);return false}
+  return true;
+}
+let phMigRun=false;
+async function phMigrateAll(){
+  if(phMigRun||DBST.ok!==true)return;
+  try{const f=await lget("meta","phmig");if(f&&f.done)return}catch(e){return}
+  phMigRun=true;
+  try{
+    let left=0;
+    for(const k of await lkeys("photos")){const c=await lget("photos",k);if(c&&typeof c.url==="string"){if(!(await phMigrate(k)))left++;await new Promise(r=>setTimeout(r,40))}}
+    if(!left)await lput("meta","phmig",{done:true,t:Date.now()});
+  }catch(e){}finally{phMigRun=false}
+}
+let stWarned=false;
+async function stCheck(){try{const e=await navigator.storage.estimate();if(e.quota&&e.usage/e.quota>.85&&!stWarned){stWarned=true;toast(STORAGE_MSG,9000)}}catch(x){}}
+function phLost(it){try{toast("Ek pending photo ka data device se hat gaya tha, wo upload nahi ho saki. Dobara khichkar daalo.",9000);if(S&&S.id===it.sid){const a=acts.find(x=>x.id===it.aid);if(a)a.p.forEach((l,s)=>{const i=l.findIndex(x=>x.id===it.pid);if(i>=0){l.splice(i,1);paintZone(a,s)}})}}catch(e){}}
+async function clearPhotoCache(){
+  const qs=new Set((await lall("queue")).map(x=>x.pid));
+  for(const k of await lkeys("photos"))if(!qs.has(k))await ldel("photos",k);
+  [...urlMem.keys()].forEach(k=>{if(!qs.has(k))urlMem.delete(k)});
+  acts.forEach(a=>a.p.forEach(l=>l.forEach(p=>{if(!p.pending)p.url=null})));
+  toast(qs.size?"Cache saaf. Pending upload wali photos safe hain.":"Cache saaf. Photos dobara download hongi.");
+}
+const phInflight=new Map(),phFail=new Map();
 async function ensureUrl(ph){
   if(ph.url)return ph.url;
   if(urlMem.has(ph.id)){ph.url=urlMem.get(ph.id);return ph.url}
-  let c=await lget("photos",ph.id);
-  if(!c&&ph.d){const j=await scGet({action:"img",id:ph.d});c={url:"data:image/jpeg;base64,"+j.data,w:ph.w,h:ph.h};await lput("photos",ph.id,c)}
-  if(!c)throw new Error("photo missing");
-  ph.url=c.url;urlMem.set(ph.id,c.url);return ph.url;
+  let p=phInflight.get(ph.id);
+  if(!p){p=phLoad(ph).finally(()=>phInflight.delete(ph.id));phInflight.set(ph.id,p)}
+  const u=await p;urlMem.set(ph.id,u);ph.url=u;return u;
+}
+async function phLoad(ph){
+  let c=null;try{c=await lget("photos",ph.id)}catch(e){}
+  const stale=!!(c&&c.d!=null&&ph.d&&c.d!==ph.d);
+  if(c&&!stale){
+    const u=await phUrl(c);
+    if(typeof c.url==="string")phMigrate(ph.id).catch(()=>{});
+    else if(c.d==null&&ph.d)phSetD(ph.id,ph.d);
+    return u;
+  }
+  if(!ph.d){if(c)return phUrl(c);throw new Error("photo missing")}
+  const f=phFail.get(ph.id);
+  if(f&&Date.now()-f<30000){if(c)return phUrl(c);throw new Error("photo download failed")}
+  try{
+    const j=await scGet({action:"img",id:ph.d});
+    if(!j||typeof j.data!=="string"||j.data.length<100)throw new Error("empty image");
+    const url="data:image/jpeg;base64,"+j.data,blob=d2b(url);
+    if(!blob.size||!(await phVerify(blob)))throw new Error("bad image");
+    phFail.delete(ph.id);
+    phPut(ph.id,url,{w:ph.w,h:ph.h,d:ph.d});
+    return url;
+  }catch(e){phFail.set(ph.id,Date.now());if(c)return phUrl(c);throw e}
 }
 async function loadAll(cb){
   const all=acts.flatMap(a=>a.p.flat());let n=0,bad=0;
@@ -685,12 +789,13 @@ async function pump(){
       try{
         const nm=await dbGetR(`schools/${it.sid}/acts/${it.aid}/name`);
         if(nm==null){await ldel("queue",it.pid);continue}
-        const c=await lget("photos",it.pid);
-        if(!c){await ldel("queue",it.pid);continue}
-        const r=await sc({action:"upload",sid:it.sid,school:it.sname,name:it.pid+".jpg",data:c.url.split(",")[1]});
+        const c=await lget("photos",it.pid),pu=c?await phUrl(c):(urlMem.get(it.pid)||null);
+        if(!pu){await ldel("queue",it.pid);phLost(it);continue}
+        if(!c)phPut(it.pid,pu,{w:it.w,h:it.h,d:null});
+        const r=await sc({action:"upload",sid:it.sid,school:it.sname,name:it.pid+".jpg",data:pu.split(",")[1]});
         const qi=await lget("queue",it.pid);if(!qi){trashLater(r.id);continue}
         await dbPutR(`schools/${it.sid}/acts/${it.aid}/ph/${it.st}/${it.pid}`,{d:r.id,t:it.t,w:it.w,h:it.h,r:it.r||0,...(AREAS.includes(qi.ar)?{ar:qi.ar}:{})});
-        await ldel("queue",it.pid);lastErr="";
+        await ldel("queue",it.pid);lastErr="";phSetD(it.pid,r.id);
         if(S&&S.id===it.sid){const a=acts.find(x=>x.id===it.aid),ph=a&&a.p.flat().find(x=>x.id===it.pid);if(ph){ph.pending=false;ph.d=r.id;const s=a.p.findIndex(l=>l.includes(ph));paintZone(a,s)}}
         touchIndex(it.sid);
       }catch(e){err=true;lastErr=e.message||String(e);break}
@@ -721,12 +826,12 @@ async function addFiles(a,s,files,area){
     const f=imgs[n],ar=plan[n];
     try{
       const g=await shrink(f),pid="p"+uid(),t=Date.now();
-      await lput("photos",pid,{url:g.url,w:g.w,h:g.h});urlMem.set(pid,g.url);
+      await phPut(pid,g.url,{w:g.w,h:g.h,d:null},true);urlMem.set(pid,g.url);
       if(slots(a.p[s])[AREAS.indexOf(ar)]){await ldel("photos",pid);urlMem.delete(pid);toast("Is slot me photo pehle se hai.");continue}
       a.p[s].push({id:pid,d:null,t,w:g.w,h:g.h,url:g.url,pending:true,ar});
       await lput("queue",pid,{pid,sid:S.id,aid:a.id,st:SK[s],w:g.w,h:g.h,t,sname:S.name,ar});
-      paintZone(a,s);updBadge();pump();
-    }catch(e){toast("Ye photo khul nahi payi: "+f.name)}
+      paintZone(a,s);updBadge();pump();stCheck();
+    }catch(e){if(e&&(e.name==="QuotaExceededError"||e.code===22))toast(STORAGE_MSG,9000);else toast("Ye photo khul nahi payi: "+f.name)}
   }
 }
 async function trashLater(id){
@@ -879,12 +984,12 @@ const ltxm=async(sts,fn)=>{const d=await idb();return new Promise((res,rej)=>{le
 const rcOk=()=>!!(typeof AUTH!=="undefined"&&AUTH&&AUTH.uid);
 async function rcSave(sid,d){
   if(!rcOk()||!d)return false;
-  const uid=AUTH.uid,pre=uid+"|"+sid+"|",now=Date.now(),{acts:ac,...top}=d,ids=Object.keys(ac||{}),keep=new Set(ids.map(k=>pre+k));
+  const uid=AUTH.uid,pre=uid+"|"+sid+"|",now=Date.now(),{acts:ac,av:avm,...top}=d,ids=Object.keys(ac||{}),keep=new Set(ids.map(k=>pre+k));
   await ltxm(["acts","meta"],(A,M)=>{
     const q=A.getAllKeys(IDBKeyRange.bound(pre,pre+"\uffff"));
     q.onsuccess=()=>{(q.result||[]).forEach(k=>{if(!keep.has(k))A.delete(k)})};
-    ids.forEach(k=>A.put({a:ac[k],aid:k,sid,uid,v:d.ver||0,t:now},pre+k));
-    M.put({sid,uid,top,ids,ver:d.ver||0,syncedAt:now,status:"synced"},uid+"|"+sid);
+    ids.forEach(k=>A.put({a:ac[k],aid:k,sid,uid,v:(avm&&avm[k])||0,t:now},pre+k));
+    M.put({sid,uid,top,ids,ver:d.ver||0,av:avm||{},syncedAt:now,status:"synced"},uid+"|"+sid);
   });
   return true;
 }
@@ -894,7 +999,36 @@ async function rcLoad(sid){
   if(!m||!Array.isArray(m.ids))return null;
   const by={};(await lpre("acts",uid+"|"+sid+"|")).forEach(r=>{by[r.aid]=r.a});
   if(m.ids.some(k=>!by[k]))return null;
-  const d={...m.top,ver:m.ver};if(m.ids.length){d.acts={};m.ids.forEach(k=>{d.acts[k]=by[k]})}
+  const d={...m.top,ver:m.ver};if(m.av)d.av=m.av;if(m.ids.length){d.acts={};m.ids.slice().sort().forEach(k=>{d.acts[k]=by[k]})}
+  return d;
+}
+async function rcPatch(sid,ver,av,ch){
+  if(!rcOk())return false;
+  const uid=AUTH.uid,pre=uid+"|"+sid+"|",now=Date.now();
+  await ltxm(["acts","meta"],(A,M)=>{
+    const g=M.get(uid+"|"+sid);
+    g.onsuccess=()=>{const m=g.result;if(!m)return;const ids=new Set(m.ids);
+      Object.keys(ch).forEach(k=>{if(ch[k]){ids.add(k);A.put({a:ch[k],aid:k,sid,uid,v:av[k]||0,t:now},pre+k)}else{ids.delete(k);A.delete(pre+k)}});
+      M.put({...m,ids:[...ids],ver,av,syncedAt:now,status:"synced"},uid+"|"+sid)};
+  });
+  return true;
+}
+/* Smart pull: ver changed -> read the tiny version map -> download ONLY the activities whose version changed.
+   Returns the updated school (from cache + changes) or null = "can't be sure, do the normal full download". */
+async function smartPull(sid,v){
+  if(!rcOk())return null;
+  const m=await lget("meta",AUTH.uid+"|"+sid);
+  if(!m||!m.av||!Array.isArray(m.ids))return null;
+  const av=await dbGetR(`schools/${sid}/av`);
+  if(!av||av._v!==v||(av._s||0)!==(m.av._s||0))return null;
+  const ch=Object.keys(av).filter(k=>k[0]!=="_"&&av[k]!==m.av[k]);
+  if(!ch.length)return null;
+  const got={};let i=0;
+  await Promise.all(Array.from({length:Math.min(4,ch.length)},async()=>{for(;;){const k=ch[i++];if(k===undefined)return;got[k]=await dbGetR(`schools/${sid}/acts/${k}`)}}));
+  const d=await rcLoad(sid);if(!d)return null;
+  d.acts=d.acts||{};ch.forEach(k=>{if(got[k])d.acts[k]=got[k];else delete d.acts[k]});
+  d.ver=v;d.av=av;
+  await rcPatch(sid,v,av,got);
   return d;
 }
 async function rcStore(sid,d){try{if(await rcSave(sid,d))return}catch(e){}try{await lput("kv","school:"+sid,d)}catch(e){}}
@@ -922,10 +1056,14 @@ async function refresh(){
   try{
     const v=await dbGetR(`schools/${S.id}/ver`);
     if(v!=null&&v===S.ver)return;
-    const d=await dbGetR("schools/"+S.id);
-    if(!d){if(ROLE==="tl"){toast("Ye school hata diya gaya hai.");logout()}return}
-    if(d.ver==null){d.ver=Date.now();await fb("PUT",`schools/${S.id}/ver`,d.ver)}
-    S.ver=d.ver;S.own=d.own||"";S.ownn=d.ownn||"";if(S.own)OWNC[S.id]=S.own;await rcStore(S.id,d);
+    let d=null,part=false;
+    if(SMART_SYNC&&v!=null){try{d=await smartPull(S.id,v);part=!!d}catch(e){d=null;part=false}}
+    if(!d){
+      d=await dbGetR("schools/"+S.id);
+      if(!d){if(ROLE==="tl"){toast("Ye school hata diya gaya hai.");logout()}return}
+      if(d.ver==null){d.ver=Date.now();await fb("PUT",`schools/${S.id}/ver`,d.ver)}
+    }
+    S.ver=d.ver;S.own=d.own||"";S.ownn=d.ownn||"";if(S.own)OWNC[S.id]=S.own;if(!part)await rcStore(S.id,d);
     const sig=JSON.stringify(d.acts||{}),editing=cur==="setup"&&$("#v-setup").contains(document.activeElement);
     if(sig!==lastSig&&!editing){lastSig=sig;await applyActs(d);if(cur==="photos")renderPhotos();if(cur==="setup")renderSetupActs()}
     if(!editing)Object.keys(DEFS).forEach(k=>{if(d[k]!=null&&k!=="code")S[k]=d[k]});
@@ -1251,7 +1389,7 @@ async function renderSys(){
   v.append(el("div",{className:"card"},el("h2",{textContent:ISDEV?"Developer account":"Mera account"}),el("p",{className:"note",textContent:"Login: "+(AUTH&&AUTH.email||"")}),el("label",{},"Naya password",np),sp));
   let q=0,est="";try{q=(await lall("queue")).length;const e=await navigator.storage.estimate();est=Math.round((e.usage||0)/1048576)+" MB use ho raha hai is device par"}catch(e){}
   const rt=el("button",{className:"ghost",type:"button",textContent:"Pending uploads retry karo"}),cc=el("button",{className:"ghost bad",type:"button",textContent:"Photo cache saaf karo"});
-  rt.onclick=()=>{pump();toast("Retry shuru")};arm(cc,async()=>{await lclear("photos");urlMem.clear();acts.forEach(a=>a.p.forEach(l=>l.forEach(p=>{if(!p.pending)p.url=null})));toast("Cache saaf. Photos dobara download hongi.")},"Pakka? Tap again");
+  rt.onclick=()=>{pump();toast("Retry shuru")};arm(cc,clearPhotoCache,"Pakka? Tap again");
   v.append(el("div",{className:"card"},el("h2",{textContent:"Is device ka storage"}),el("p",{className:"note",textContent:est+(q?"  •  "+q+" upload baaki":"")}),el("div",{className:"rowb"},rt,cc)));
 }
 async function renderAdmins(){
@@ -1771,6 +1909,7 @@ Object.assign(I18N,{
 });
 AREAS.forEach(L=>{["Pehle Before X lo","Area X"].forEach(k=>{I18N[k.replace("X",L)]=I18N[k].map(v=>v.replace("X",L))})});
 Object.assign(I18N,{"Is browser me data save nahi ho pa raha. Chrome me kholo ya Home Screen se app chalao.": ["This browser cannot save data. Open in Chrome or run the app from the Home Screen.", "لا يستطيع هذا المتصفح حفظ البيانات. افتح التطبيق في Chrome أو من الشاشة الرئيسية.", "इस ब्राउज़र में डेटा सेव नहीं हो पा रहा। Chrome में खोलो या Home Screen से ऐप चलाओ।", "यो ब्राउजरमा डेटा सेभ हुन सकेन। Chrome मा खोल्नुहोस् वा Home Screen बाट एप चलाउनुहोस्।", "এই ব্রাউজারে ডেটা সেভ হচ্ছে না। Chrome-এ খুলুন বা Home Screen থেকে অ্যাপ চালান।", "இந்த உலாவியில் தரவைச் சேமிக்க முடியவில்லை. Chrome-ல் திறக்கவும் அல்லது Home Screen-இலிருந்து ஆப்பை இயக்கவும்."], "App ki dusri window band karo, tabhi update poora hoga.": ["Close the other app window to finish the update.", "أغلق نافذة التطبيق الأخرى لإكمال التحديث.", "ऐप की दूसरी विंडो बंद करो, तभी अपडेट पूरा होगा।", "एपको अर्को विन्डो बन्द गर्नुहोस्, तब मात्र अपडेट पूरा हुन्छ।", "অ্যাপের অন্য উইন্ডোটি বন্ধ করুন, তবেই আপডেট সম্পূর্ণ হবে।", "புதுப்பிப்பு முடிய ஆப்பின் மற்ற சாளரத்தை மூடவும்."]});
+Object.assign(I18N,{"Phone ki storage lagbhag bhar gayi hai. Menu → Is device ka storage me jaakar Photo cache saaf karo.": ["Phone storage is almost full. Go to Menu → This device's storage and clear the photo cache.", "مساحة الهاتف شبه ممتلئة. اذهب إلى القائمة ← تخزين هذا الجهاز وامسح ذاكرة الصور المؤقتة.", "फ़ोन की स्टोरेज लगभग भर गई है। Menu → इस डिवाइस का स्टोरेज में जाकर फ़ोटो कैश साफ़ करो।", "फोनको स्टोरेज लगभग भरिएको छ। Menu → यो डिभाइसको स्टोरेजमा गएर फोटो क्यास सफा गर्नुहोस्।", "ফোনের স্টোরেজ প্রায় ভরে গেছে। Menu → এই ডিভাইসের স্টোরেজে গিয়ে ফটো ক্যাশ পরিষ্কার করুন।", "தொலைபேசி சேமிப்பு கிட்டத்தட்ட நிரம்பிவிட்டது. Menu → இந்த சாதனத்தின் சேமிப்பகம் சென்று புகைப்பட கேச்சை அழிக்கவும்."], "Cache saaf. Pending upload wali photos safe hain.": ["Cache cleared. Photos waiting to upload are safe.", "تم مسح الذاكرة المؤقتة. الصور المنتظرة للرفع آمنة.", "कैश साफ़ हो गया। अपलोड के इंतज़ार वाली फ़ोटो सुरक्षित हैं।", "क्यास सफा भयो। अपलोड पर्खिरहेका फोटोहरू सुरक्षित छन्।", "ক্যাশ পরিষ্কার হয়েছে। আপলোডের অপেক্ষায় থাকা ছবিগুলো নিরাপদ।", "கேச் அழிக்கப்பட்டது. பதிவேற்றத்திற்காக காத்திருக்கும் புகைப்படங்கள் பாதுகாப்பாக உள்ளன."], "Ek pending photo ka data device se hat gaya tha, wo upload nahi ho saki. Dobara khichkar daalo.": ["A pending photo's data was missing from this device, so it could not be uploaded. Please take it again.", "بيانات صورة معلّقة مفقودة من هذا الجهاز لذلك تعذّر رفعها. التقطها مرة أخرى.", "एक पेंडिंग फ़ोटो का डेटा डिवाइस से हट गया था, इसलिए वह अपलोड नहीं हो सकी। उसे दोबारा खींचो।", "एउटा पेन्डिङ फोटोको डेटा यन्त्रबाट हराएको थियो, त्यसैले अपलोड हुन सकेन। फेरि खिच्नुहोस्।", "একটি পেন্ডিং ছবির ডেটা ডিভাইস থেকে হারিয়ে গেছে, তাই আপলোড হয়নি। আবার তুলুন।", "நிலுவையில் இருந்த ஒரு புகைப்படத்தின் தரவு சாதனத்தில் இல்லை, அதனால் பதிவேற்ற முடியவில்லை. மீண்டும் எடுக்கவும்."]});
 function tr(s){
   if(LANG==="hg")return s;
   const m=s.match(/^(\s*)([\s\S]*?)(\s*)$/),t=m[2];if(!t)return s;
@@ -1820,7 +1959,7 @@ async function editGate(path){
   if(ROLE!=="admin"||ISDEV||!AUTH)return;
   const m=path.match(/^(?:schools|index)\/([^\/]+)(\/.*)?$/);if(!m)return;
   const sid=m[1],rest=m[2]||"";
-  if(/\/ph\//.test(rest)||rest==="/ver")return;
+  if(/\/ph\//.test(rest)||rest==="/ver"||/^\/av(\/|$)/.test(rest))return;
   let own=(S&&S.id===sid&&S.own!==undefined)?S.own:OWNC[sid];
   if(own===undefined){try{own=(await fb("GET","schools/"+sid+"/own"))||""}catch(e){own=""}if(own)OWNC[sid]=own}
   if(!own||own===AUTH.uid)return;
@@ -1876,7 +2015,7 @@ function ownBar(){
 }
 (async function boot(){
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
-  dbInit();
+  window.dbInitP=dbInit().then(()=>{stCheck();setTimeout(phMigrateAll,4000)});
   LS.del("sess");
   const mh=location.hash.match(/^#(join|cfg)=(.+)$/);
   if(mh){try{
