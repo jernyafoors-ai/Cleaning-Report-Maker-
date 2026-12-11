@@ -295,7 +295,20 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
-const _fe=window.fetch.bind(window);window.fetch=(...a)=>{busy(1);return _fe(...a).finally(()=>busy(-1))};
+/* Loading overlay fix: the full-screen blurred "Loading..." box (looks like a page reload) is now shown ONLY for requests the user is
+   waiting on. It never appears for background work (version polling, smart pull, pump/upload queue, trash, version bump) nor for
+   small Firebase saves (activity order, rename, add, delete) and token refresh - those already update the screen at once. */
+const _fe=window.fetch.bind(window);
+let BGN=0;
+const quietReq=(u,o)=>{try{
+  if(BGN>0)return true;
+  const s=String((u&&u.url)||u),m=String((o&&o.method)||(u&&u.method)||"GET").toUpperCase(),b=CFG&&CFG.fb?CFG.fb.replace(/\/+$/,""):"";
+  if(b&&s.indexOf(b)===0)return m!=="GET"||/\/(ver|av)(\/[^?]*)?\.json/.test(s);
+  return /\/token\?key=/.test(s);
+}catch(e){return false}};
+window.fetch=(...a)=>{const q=quietReq(a[0],a[1]);if(!q)busy(1);return _fe(...a).finally(()=>{if(!q)busy(-1)})};
+const bgRun=fn=>async function(...a){BGN++;try{return await fn.apply(this,a)}finally{BGN--}};
+refresh=bgRun(refresh);pump=bgRun(pump);pumpTrash=bgRun(pumpTrash);bumpFlush=bgRun(bumpFlush);
 
 /* ================= basics ================= */
 const STAGES=["Before","During","After"],SK=["b","d","a"],MAXP=3;
