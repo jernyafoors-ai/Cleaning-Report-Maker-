@@ -48,7 +48,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 .rowb{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr));gap:12px}
 .sc{display:block;text-align:left;width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px;color:var(--ink);cursor:pointer}
-.sc b{display:block;font-size:15px}.sc span{color:var(--mut);font-size:13px}
+.sc b{display:block;font-size:15px}.sc span{color:var(--mut);font-size:13px}.sc .ow{color:var(--acc);font-weight:600}
 .sc:hover{border-color:var(--acc)}
 .row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 .zone{min-width:0;border:2px dashed var(--line);border-radius:8px;padding:5px;min-height:120px;display:flex;flex-direction:column;gap:6px;transition:background .15s,border-color .15s}
@@ -329,9 +329,9 @@ function dbOpen(){
   try{r=indexedDB.open(DB_NAME,DB_VER)}catch(e){DBST.ok=false;DBST.err=(e&&e.name)||"open";settle(false,e);return}
   dbReq=r;
   r.onupgradeneeded=e=>{const d=r.result;DB_STORES.forEach(n=>{if(!d.objectStoreNames.contains(n))d.createObjectStore(n)});try{r.transaction.objectStore("meta").put({schema:DB_VER,from:e.oldVersion,t:Date.now()},"db")}catch(x){}};
-  r.onsuccess=()=>{clearTimeout(tm);dbReq=null;const d=r.result;DBST.blocked=false;DBST.ok=true;DBST.err="";DBST.ver=d.version;d.onversionchange=()=>{try{d.close()}catch(e){}dbConn=null};d.onclose=()=>{dbConn=null};dbConn=d;settle(true,d)};
+  r.onsuccess=()=>{clearTimeout(tm);dbReq=null;const d=r.result;DBST.blocked=false;DBST.ok=true;DBST.err="";DBST.ver=d.version;d.onversionchange=()=>{try{d.close()}catch(e){}dbConn=null};d.onclose=()=>{dbConn=null};dbConn=d;settle(true,d);try{updBadge()}catch(x){}};
   r.onerror=()=>{clearTimeout(tm);dbReq=null;DBST.ok=false;DBST.err=(r.error&&r.error.name)||"open";settle(false,r.error)};
-  r.onblocked=()=>{if(tm)return;tm=setTimeout(()=>{DBST.blocked=true;settle(false,Object.assign(new Error("db blocked"),{name:"BlockedError"}));try{toast("App ki dusri window band karo, tabhi update poora hoga.",9000)}catch(e){}},2500)};
+  r.onblocked=()=>{if(tm)return;tm=setTimeout(()=>{DBST.blocked=true;settle(false,Object.assign(new Error("db blocked"),{name:"BlockedError"}));try{toast("App ki dusri window band karo, tabhi update poora hoga.",9000);updBadge()}catch(e){}},2500)};
 }
 function idb(){
   if(dbConn)return Promise.resolve(dbConn);
@@ -793,10 +793,10 @@ async function loadAll(cb){
 const countPhotos=()=>acts.reduce((t,a)=>t+a.p.flat().filter(x=>!x.pending).length,0);
 async function touchIndex(sid){
   try{
-    let nm,fc,n=0;
-    if(S&&S.id===sid){nm=S.name;fc=S.fc;n=countPhotos()}
-    else{const d=await dbGetR("schools/"+sid);if(!d)return;nm=d.name;fc=d.fc;Object.values(d.acts||{}).forEach(a=>Object.values(a.ph||{}).forEach(o=>n+=Object.keys(o||{}).length))}
-    await dbPatchR("index/"+sid,{name:nm,fc:fc||"",n,u:Date.now()});
+    let nm,fc,on="",n=0;
+    if(S&&S.id===sid){nm=S.name;fc=S.fc;n=countPhotos();on=S.ownn||(S.own?"Admin":"")}
+    else{const d=await dbGetR("schools/"+sid);if(!d)return;nm=d.name;fc=d.fc;on=d.ownn||(d.own?"Admin":"");Object.values(d.acts||{}).forEach(a=>Object.values(a.ph||{}).forEach(o=>n+=Object.keys(o||{}).length))}
+    await dbPatchR("index/"+sid,{name:nm,fc:fc||"",n,u:Date.now(),on});
   }catch(e){}
 }
 let pumping=false;
@@ -853,6 +853,7 @@ async function opsRun(){
 async function updBadge(){
   let n=0;try{n=(await lall("queue")).length}catch(e){}
   const p=n+OPM.size,b=$("#sync");
+  if(DBST.blocked){b.textContent="⚠ purani tab band karo";return}
   if(!p&&!SYNC.rfErr)lastErr="";
   let t,c=p;
   if(!navigator.onLine)t="⚠ offline";
@@ -873,7 +874,7 @@ async function pumpRun(){
   try{
     try{await opsRun()}catch(e){err=true;lastErr=e.message||String(e)}
     for(;!err;){
-      const items=(await lall("queue")).sort((a,b)=>a.t-b.t);
+      const items=(await lall("queue").catch(()=>[])).sort((a,b)=>a.t-b.t);
       if(!items.length)break;
       const it=items[0];
       try{
@@ -932,7 +933,7 @@ async function addFiles(a,s,files,area){
       a.p[s].push({id:pid,d:null,t,w:g.w,h:g.h,url:g.url,pending:true,ar});
       await lput("queue",pid,{pid,sid:S.id,aid:a.id,st:SK[s],w:g.w,h:g.h,t,sname:S.name,ar});
       paintZone(a,s);updBadge();pump();stCheck();
-    }catch(e){if(e&&(e.name==="QuotaExceededError"||e.code===22))toast(STORAGE_MSG,9000);else toast("Ye photo khul nahi payi: "+f.name)}
+    }catch(e){if(e&&(e.name==="QuotaExceededError"||e.code===22))toast(STORAGE_MSG,9000);else if(e&&e.name==="BlockedError")toast("App ki dusri window band karo, tabhi update poora hoga.",9000);else toast("Ye photo khul nahi payi: "+f.name)}
   }
 }
 async function trashLater(id){
@@ -954,7 +955,7 @@ async function delPhoto(a,s,ph){
   try{
     if(ph.pending)await ldel("queue",ph.id);
     else{await dbDelR(`schools/${S.id}/acts/${a.id}/ph/${SK[s]}/${ph.id}`);trashLater(ph.d);touchIndex(S.id)}
-    await ldel("photos",ph.id);urlMem.delete(ph.id);updBadge();
+    try{await ldel("photos",ph.id)}catch(x){}urlMem.delete(ph.id);updBadge();
   }catch(e){
     if(!ph.pending&&isNet(e)&&rcOk()){try{await opQueueDel(a,s,ph);await ldel("photos",ph.id);urlMem.delete(ph.id);toast("Offline: delete internet aate hi ho jayega.");updBadge();return}catch(x){}}
     a.p[s]=keep;paintZone(a,s);toast("Delete nahi hua (internet check karo): "+e.message)
@@ -1156,7 +1157,7 @@ async function rcScrub(sid){
 }
 async function rcDrop(sid){try{if(rcOk())await ltxm(["acts","meta"],(A,M)=>{const p=AUTH.uid+"|"+sid+"|";A.delete(IDBKeyRange.bound(p,p+"\uffff"));M.delete(AUTH.uid+"|"+sid)});await ldel("kv","school:"+sid)}catch(e){}}
 async function applyActs(d){
-  const q=(await lall("queue")).filter(x=>x.sid===S.id);
+  let q=[];try{q=(await lall("queue")).filter(x=>x.sid===S.id)}catch(e){}
   acts=Object.entries(d.acts||{}).map(([id,a])=>({id,name:a.name||"",nb:a.name||"",ord:a.ord||0,
     p:SK.map(k=>Object.entries((a.ph&&a.ph[k])||{}).filter(([_,v])=>v).map(([pid,v])=>({id:pid,d:v.d,t:v.t||0,w:v.w||600,h:v.h||600,r:v.r||0,ar:AREAS.includes(v.ar)?v.ar:null,url:urlMem.get(pid)||null})))})).sort((x,y)=>x.ord-y.ord);
   q.forEach(it=>{const a=acts.find(x=>x.id===it.aid),s=SK.indexOf(it.st);if(a&&s>=0&&!a.p[s].some(x=>x.id===it.pid))a.p[s].push({id:it.pid,d:null,t:it.t,w:it.w,h:it.h,r:it.r||0,ar:AREAS.includes(it.ar)?it.ar:null,url:urlMem.get(it.pid)||null,pending:true})});
@@ -1329,15 +1330,27 @@ async function loadDash(force){
   const box=$("#cards");
   if(!Object.keys(IDX).length){try{const c=await lget("kv","index");if(c){IDX=c.d||{};IDXT=c.t||0}}catch(e){}}
   if(Object.keys(IDX).length)drawCards();else box.textContent="Loading…";
-  try{await ensureIdx(force);drawCards()}catch(e){if(!Object.keys(IDX).length)box.textContent="Load nahi hua: "+e.message}
+  try{await ensureIdx(force);drawCards();if(ISDEV)backfillOwners()}catch(e){if(!Object.keys(IDX).length)box.textContent="Load nahi hua: "+e.message}
+}
+let boRun=false;
+async function backfillOwners(){
+  if(boRun)return;boRun=true;
+  try{
+    const miss=Object.entries(IDX).filter(([_,v])=>v&&v.on===undefined).map(([k])=>k).slice(0,60);
+    for(const sid of miss){
+      const [o,w]=await Promise.all([dbGetR("schools/"+sid+"/own"),dbGetR("schools/"+sid+"/ownn")]);
+      const on=w||(o?"Admin":"");await dbPatchR("index/"+sid,{on});IDX[sid].on=on;
+    }
+    if(miss.length){IDXT=Date.now();try{await lput("kv","index",{t:IDXT,d:IDX})}catch(e){}drawCards()}
+  }catch(e){}finally{boRun=false}
 }
 function drawCards(){
   const box=$("#cards"),q=$("#q").value.trim().toLowerCase();box.innerHTML="";
-  const list=Object.entries(IDX).filter(([_,v])=>v&&(v.name||"").toLowerCase().includes(q)).sort((a,b)=>(a[1].name||"").localeCompare(b[1].name||""));
+  const list=Object.entries(IDX).filter(([_,v])=>v&&((v.name||"").toLowerCase().includes(q)||(v.on||"").toLowerCase().includes(q))).sort((a,b)=>(a[1].name||"").localeCompare(b[1].name||""));
   if(!list.length){box.append(el("p",{className:"note",textContent:Object.keys(IDX).length?"Koi school nahi mila.":"Abhi koi school nahi hai. “+ New school” se shuru karo."}));return}
   list.forEach(([sid,v])=>{
-    const b=el("button",{className:"sc",type:"button"},el("b",{textContent:v.name||"(no name)"}),el("span",{textContent:(v.fc?v.fc+"  •  ":"")+"📷 "+(v.n||0)+" photos"}),el("br"),el("span",{textContent:v.u?"Updated "+new Date(v.u).toLocaleDateString("en-GB",{day:"numeric",month:"short"}):""}));
-    b.onclick=async()=>{try{await openSchool(sid);go("photos")}catch(e){toast("Open nahi hua: "+e.message)}};box.append(b);
+    const b=el("button",{className:"sc",type:"button"},el("b",{textContent:v.name||"(no name)"}),el("span",{textContent:(v.fc?v.fc+"  •  ":"")+"📷 "+(v.n||0)+" photos"}),el("br"),el("span",{textContent:v.u?"Updated "+new Date(v.u).toLocaleDateString("en-GB",{day:"numeric",month:"short"}):""}),...(v.on===undefined?[]:[el("br"),el("span",{className:"ow"},"👤 ",el("span",{textContent:v.on||"Koi owner nahi"}))]));
+    b.onclick=async()=>{try{await openSchool(sid);go("photos")}catch(e){if(e&&e.name==="BlockedError")toast("App ki dusri window band karo, tabhi update poora hoga.",9000);else toast("Open nahi hua: "+e.message)}};box.append(b);
   });
 }
 $("#q").oninput=drawCards;$("#newbtn").onclick=()=>go("new");
@@ -1361,7 +1374,7 @@ $("#n_go").onclick=async()=>{
     const sid="s"+uid(),code=genCode(),ao={};names.forEach((n,i)=>{ao["a_"+uid()+i]={name:n,ord:(i+1)*10}});
     const tl=await makeTL(code);
     IDXT=0;await dbPutR("schools/"+sid,{...DEFS,...extra,name,fc,code,tluid:tl,own:AUTH.uid,ownn:myName(),created:Date.now(),ver:Date.now(),acts:ao});
-    await dbPutR("roles/"+tl,{r:"tl",sid});await dbPutR("index/"+sid,{name,fc,n:0,u:Date.now()});
+    await dbPutR("roles/"+tl,{r:"tl",sid});await dbPutR("index/"+sid,{name,fc,n:0,u:Date.now(),on:myName()});
     await openSchool(sid);go("setup");toast("School ban gaya ✓ Ab team leader ko link share karo.");
   }catch(e){toast("Nahi bana: "+e.message)}finally{btn.disabled=false}
 };
@@ -2083,6 +2096,8 @@ Object.assign(I18N,{"Phone ki storage lagbhag bhar gayi hai. Menu → Is device 
 Object.assign(I18N,{"🔄 sync ho raha hai": ["🔄 syncing…", "🔄 جارٍ المزامنة…", "🔄 सिंक हो रहा है", "🔄 सिंक हुँदैछ", "🔄 সিঙ্ক হচ্ছে", "🔄 ஒத்திசைக்கிறது"], "📂 local data": ["📂 local data", "📂 بيانات محلية", "📂 लोकल डेटा", "📂 स्थानीय डेटा", "📂 লোকাল ডেটা", "📂 உள்ளூர் தரவு"], "⚠ sync fail": ["⚠ sync failed", "⚠ فشلت المزامنة", "⚠ सिंक फेल", "⚠ सिंक असफल", "⚠ সিঙ্ক ব্যর্থ", "⚠ ஒத்திசைவு தோல்வி"], "Cached photo available": ["Cached photo available", "الصورة محفوظة على الجهاز", "फ़ोटो डिवाइस में सेव है", "फोटो यन्त्रमा सेभ छ", "ছবি ডিভাইসে সেভ আছে", "புகைப்படம் சாதனத்தில் சேமிக்கப்பட்டுள்ளது"], "Offline: delete internet aate hi ho jayega.": ["Offline: the delete will happen when internet returns.", "غير متصل: سيتم الحذف عند عودة الإنترنت.", "ऑफ़लाइन: इंटरनेट आते ही डिलीट हो जाएगा।", "अफलाइन: इन्टरनेट आउनासाथ मेटिनेछ।", "অফলাইন: ইন্টারনেট এলেই ডিলিট হবে।", "ஆஃப்லைன்: இணையம் வந்ததும் நீக்கப்படும்."], "Offline: rotation internet aate hi save hogi.": ["Offline: the rotation will be saved when internet returns.", "غير متصل: سيتم حفظ التدوير عند عودة الإنترنت.", "ऑफ़लाइन: इंटरनेट आते ही रोटेशन सेव हो जाएगा।", "अफलाइन: इन्टरनेट आउनासाथ रोटेसन सेभ हुनेछ।", "অফলাইন: ইন্টারনেট এলেই রোটেশন সেভ হবে।", "ஆஃப்லைன்: இணையம் வந்ததும் சுழற்சி சேமிக்கப்படும்."], "Ek photo dusre device se hata di gayi thi, isliye aapka offline change nahi laga.": ["A photo had been removed from another device, so your offline change was not applied.", "تمت إزالة صورة من جهاز آخر، لذلك لم يُطبَّق تغييرك دون اتصال.", "एक फ़ोटो दूसरे डिवाइस से हटा दी गई थी, इसलिए आपका ऑफ़लाइन बदलाव नहीं लगा।", "एउटा फोटो अर्को डिभाइसबाट हटाइएको थियो, त्यसैले तपाईंको अफलाइन परिवर्तन लागू भएन।", "একটি ছবি অন্য ডিভাইস থেকে মুছে ফেলা হয়েছিল, তাই আপনার অফলাইন পরিবর্তন প্রয়োগ হয়নি।", "ஒரு புகைப்படம் வேறு சாதனத்திலிருந்து நீக்கப்பட்டிருந்தது, எனவே உங்கள் ஆஃப்லைன் மாற்றம் பயன்படுத்தப்படவில்லை."], "Ek photo ki rotation dusre device se badli thi, isliye aapka offline rotation nahi lagaya.": ["A photo's rotation was changed on another device, so your offline rotation was not applied.", "تم تغيير تدوير صورة من جهاز آخر، لذلك لم يُطبَّق تدويرك دون اتصال.", "एक फ़ोटो का रोटेशन दूसरे डिवाइस से बदला गया था, इसलिए आपका ऑफ़लाइन रोटेशन नहीं लगाया।", "एउटा फोटोको रोटेसन अर्को डिभाइसबाट बदलिएको थियो, त्यसैले तपाईंको अफलाइन रोटेसन लागू भएन।", "একটি ছবির রোটেশন অন্য ডিভাইস থেকে বদলানো হয়েছিল, তাই আপনার অফলাইন রোটেশন প্রয়োগ হয়নি।", "ஒரு புகைப்படத்தின் சுழற்சி வேறு சாதனத்தில் மாற்றப்பட்டது, எனவே உங்கள் ஆஃப்லைன் சுழற்சி பயன்படுத்தப்படவில்லை."], "Ek activity dusre device se hata di gayi thi, uski pending photo upload nahi hui.": ["An activity had been removed from another device, so its pending photo was not uploaded.", "تمت إزالة نشاط من جهاز آخر، لذلك لم تُرفع صورته المعلّقة.", "एक एक्टिविटी दूसरे डिवाइस से हटा दी गई थी, इसलिए उसकी पेंडिंग फ़ोटो अपलोड नहीं हुई।", "एउटा गतिविधि अर्को डिभाइसबाट हटाइएको थियो, त्यसैले त्यसको पेन्डिङ फोटो अपलोड भएन।", "একটি অ্যাক্টিভিটি অন্য ডিভাইস থেকে মুছে ফেলা হয়েছিল, তাই তার পেন্ডিং ছবি আপলোড হয়নি।", "ஒரு செயல்பாடு வேறு சாதனத்திலிருந்து நீக்கப்பட்டிருந்தது, எனவே அதன் நிலுவை புகைப்படம் பதிவேற்றப்படவில்லை."], "Is slot ki photo dusre device se pehle aa gayi thi. Aapki photo bina area ke save hui hai, admin se sahi jagah lagwao.": ["Another device had already filled this slot. Your photo was saved without an area; ask the admin to place it correctly.", "جهاز آخر ملأ هذا الموضع بالفعل. حُفظت صورتك بدون منطقة؛ اطلب من المشرف وضعها في المكان الصحيح.", "इस स्लॉट की फ़ोटो दूसरे डिवाइस से पहले आ गई थी। आपकी फ़ोटो बिना एरिया के सेव हुई है, एडमिन से सही जगह लगवाओ।", "यो स्लट अर्को डिभाइसले पहिले नै भरिसकेको थियो। तपाईंको फोटो क्षेत्र बिना सेभ भयो, एडमिनलाई सही ठाउँमा राख्न लगाउनुहोस्।", "এই স্লটটি অন্য ডিভাইস আগেই ভরে দিয়েছিল। আপনার ছবি এলাকা ছাড়া সেভ হয়েছে, অ্যাডমিনকে দিয়ে সঠিক জায়গায় বসান।", "இந்த இடத்தை வேறு சாதனம் ஏற்கனவே நிரப்பியிருந்தது. உங்கள் புகைப்படம் பகுதி இல்லாமல் சேமிக்கப்பட்டது; சரியான இடத்தில் வைக்க நிர்வாகியிடம் கேளுங்கள்."], "Aapka offline change server ne nahi manaa (haq nahi hai).": ["The server did not accept your offline change (no permission).", "لم يقبل الخادم تغييرك دون اتصال (لا توجد صلاحية).", "सर्वर ने आपका ऑफ़लाइन बदलाव नहीं माना (अनुमति नहीं है)।", "सर्भरले तपाईंको अफलाइन परिवर्तन मानेन (अनुमति छैन)।", "সার্ভার আপনার অফলাইন পরিবর্তন গ্রহণ করেনি (অনুমতি নেই)।", "சர்வர் உங்கள் ஆஃப்லைன் மாற்றத்தை ஏற்கவில்லை (அனுமதி இல்லை)."]});
 Object.assign(I18N,{"Ye jaankari dusre admin ne badal di thi. Unki value dikh rahi hai, aapka badlav nahi lagaya.": ["This was changed by another admin. Their value is shown; your change was not applied.", "قام مشرف آخر بتغيير هذا. تظهر قيمته، ولم يتم تطبيق تغييرك.", "यह जानकारी दूसरे एडमिन ने बदल दी थी। उनकी वैल्यू दिख रही है, आपका बदलाव नहीं लगाया।", "यो जानकारी अर्को एडमिनले बदलेका थिए। उनको मान देखिँदैछ, तपाईंको परिवर्तन लागू गरिएन।", "এই তথ্য অন্য অ্যাডমিন বদলে দিয়েছেন। তাঁর মান দেখানো হচ্ছে, আপনার পরিবর্তন প্রয়োগ হয়নি।", "இந்தத் தகவலை வேறு நிர்வாகி மாற்றியுள்ளார். அவரது மதிப்பு காட்டப்படுகிறது; உங்கள் மாற்றம் பயன்படுத்தப்படவில்லை."], "Is box me dusre device ne badlav kiya hai. Taaza list dikha di gayi hai, dobara try karo.": ["Another device changed this box. The latest list is shown; please try again.", "قام جهاز آخر بتغيير هذا المربع. تم عرض أحدث قائمة؛ حاول مرة أخرى.", "इस बॉक्स में दूसरे डिवाइस ने बदलाव किया है। ताज़ा लिस्ट दिखा दी गई है, दोबारा कोशिश करो।", "यो बक्समा अर्को डिभाइसले परिवर्तन गरेको छ। नयाँ सूची देखाइएको छ, फेरि प्रयास गर्नुहोस्।", "এই বক্সে অন্য ডিভাইস পরিবর্তন করেছে। সর্বশেষ তালিকা দেখানো হয়েছে, আবার চেষ্টা করুন।", "இந்தப் பெட்டியை வேறு சாதனம் மாற்றியுள்ளது. சமீபத்திய பட்டியல் காட்டப்படுகிறது; மீண்டும் முயற்சிக்கவும்."], "Sync notes": ["Sync notes", "ملاحظات المزامنة", "सिंक नोट्स", "सिंक नोटहरू", "সিঙ্ক নোট", "ஒத்திசைவு குறிப்புகள்"], "Koi note nahi.": ["No notes.", "لا توجد ملاحظات.", "कोई नोट नहीं।", "कुनै नोट छैन।", "কোনো নোট নেই।", "குறிப்புகள் இல்லை."], "Notes saaf karo": ["Clear notes", "مسح الملاحظات", "नोट्स साफ़ करो", "नोटहरू सफा गर्नुहोस्", "নোট পরিষ্কার করুন", "குறிப்புகளை அழி"]});
 Object.assign(I18N,{"Is device se meri cached report hatao": ["Remove my cached reports from this device", "إزالة تقاريري المخزنة من هذا الجهاز", "इस डिवाइस से मेरी कैश्ड रिपोर्ट हटाओ", "यो डिभाइसबाट मेरो क्यास रिपोर्ट हटाउनुहोस्", "এই ডিভাইস থেকে আমার ক্যাশ করা রিপোর্ট মুছুন", "இந்த சாதனத்திலிருந்து எனது சேமிக்கப்பட்ட அறிக்கைகளை அகற்று"], "Pehle pending upload aur changes poore hone do, tabhi data hataya ja sakta hai.": ["Let pending uploads and changes finish first; only then can data be removed.", "دع عمليات الرفع والتغييرات المعلّقة تكتمل أولاً، ثم يمكن حذف البيانات.", "पहले पेंडिंग अपलोड और बदलाव पूरे होने दो, तभी डेटा हटाया जा सकता है।", "पहिले पेन्डिङ अपलोड र परिवर्तन पूरा हुन दिनुहोस्, तब मात्र डेटा हटाउन सकिन्छ।", "আগে পেন্ডিং আপলোড ও পরিবর্তন শেষ হতে দিন, তারপরই ডেটা মুছা যাবে।", "நிலுவையில் உள்ள பதிவேற்றங்களும் மாற்றங்களும் முடியட்டும்; அதன் பிறகே தரவை அகற்ற முடியும்."], "Is device ka saara cached data hata diya.": ["All cached data on this device has been removed.", "تمت إزالة جميع البيانات المخزنة على هذا الجهاز.", "इस डिवाइस का सारा कैश्ड डेटा हटा दिया गया।", "यो डिभाइसको सबै क्यास डेटा हटाइयो।", "এই ডিভাইসের সব ক্যাশ ডেটা মুছে ফেলা হয়েছে।", "இந்த சாதனத்தின் அனைத்து சேமிக்கப்பட்ட தரவும் அகற்றப்பட்டது."], "iPhone: Safari me Share → Add to Home Screen karo, taaki phone aapka saved data na hataye.": ["iPhone: in Safari tap Share → Add to Home Screen, so the phone does not remove your saved data.", "آيفون: في Safari اضغط مشاركة ← إضافة إلى الشاشة الرئيسية حتى لا يحذف الهاتف بياناتك المحفوظة.", "iPhone: Safari में Share → Add to Home Screen करो, ताकि फ़ोन आपका सेव किया डेटा न हटाए।", "iPhone: Safari मा Share → Add to Home Screen गर्नुहोस्, ताकि फोनले तपाईंको सेभ गरिएको डेटा नहटाओस्।", "iPhone: Safari-তে Share → Add to Home Screen করুন, যাতে ফোন আপনার সেভ করা ডেটা মুছে না ফেলে।", "iPhone: Safari-ல் Share → Add to Home Screen செய்யவும், அப்போது போன் உங்கள் சேமித்த தரவை அகற்றாது."]});
+Object.assign(I18N,{"Owner badlo (Developer)": ["Change owner (Developer)", "تغيير المالك (المطوّر)", "ओनर बदलो (डेवलपर)", "मालिक बदल्नुहोस् (डेभलपर)", "মালিক বদলান (ডেভেলপার)", "உரிமையாளரை மாற்று (டெவலப்பர்)"], "Naya owner chuno": ["Choose new owner", "اختر المالك الجديد", "नया ओनर चुनो", "नयाँ मालिक छान्नुहोस्", "নতুন মালিক বেছে নিন", "புதிய உரிமையாளரைத் தேர்ந்தெடுக்கவும்"], "Owner badal diya ✓": ["Owner changed ✓", "تم تغيير المالك ✓", "ओनर बदल दिया ✓", "मालिक बदलियो ✓", "মালিক বদলানো হয়েছে ✓", "உரிமையாளர் மாற்றப்பட்டார் ✓"], "Koi owner nahi": ["No owner", "لا يوجد مالك", "कोई ओनर नहीं", "कुनै मालिक छैन", "কোনো মালিক নেই", "உரிமையாளர் இல்லை"], "Developer: is school ko kisi bhi admin ko de sakte ho. Naya owner hi iske changes bina permission ke kar payega.": ["Developer: you can hand this school to any admin. Only the new owner can then change it without asking permission.", "المطوّر: يمكنك تسليم هذه المدرسة لأي مشرف. المالك الجديد فقط يمكنه تغييرها دون طلب إذن.", "डेवलपर: इस स्कूल को किसी भी एडमिन को दे सकते हो। इसके बाद सिर्फ नया ओनर ही बिना परमिशन इसमें बदलाव कर पाएगा।", "डेभलपर: यो स्कुल जुनसुकै एडमिनलाई दिन सक्नुहुन्छ। त्यसपछि नयाँ मालिकले मात्र अनुमति बिना परिवर्तन गर्न सक्छ।", "ডেভেলপার: এই স্কুল যেকোনো অ্যাডমিনকে দিতে পারেন। এরপর শুধু নতুন মালিকই অনুমতি ছাড়া পরিবর্তন করতে পারবেন।", "டெவலப்பர்: இந்தப் பள்ளியை எந்த நிர்வாகிக்கும் கொடுக்கலாம். அதன் பிறகு புதிய உரிமையாளர் மட்டுமே அனுமதி இல்லாமல் மாற்ற முடியும்."]});
+Object.assign(I18N,{"⚠ purani tab band karo": ["⚠ close old tabs", "⚠ أغلق التبويبات القديمة", "⚠ पुराने टैब बंद करो", "⚠ पुराना ट्याब बन्द गर्नुहोस्", "⚠ পুরনো ট্যাব বন্ধ করুন", "⚠ பழைய டேப்களை மூடவும்"]});
 function tr(s){
   if(LANG==="hg")return s;
   const m=s.match(/^(\s*)([\s\S]*?)(\s*)$/),t=m[2];if(!t)return s;
@@ -2179,12 +2194,25 @@ function ownBar(){
   const v=$("#v-setup");if(!v||!S)return;let b=$("#ownbar");if(b)b.remove();
   b=el("div",{className:"card",id:"ownbar"});
   let t,btn=null;
-  if(!S.own){t="Is school ka abhi koi owner nahi hai — sab admin edit kar sakte hain.";btn=el("button",{className:"go",type:"button",textContent:"Mujhe owner banao"});btn.onclick=async()=>{try{await dbPatchR("schools/"+S.id,{own:AUTH.uid,ownn:myName()});S.own=AUTH.uid;S.ownn=myName();OWNC[S.id]=S.own;toast("Ab aap is school ke owner ho ✓");ownBar()}catch(e){toast("Nahi hua: "+e.message)}}}
+  if(!S.own){t="Is school ka abhi koi owner nahi hai — sab admin edit kar sakte hain.";btn=el("button",{className:"go",type:"button",textContent:"Mujhe owner banao"});btn.onclick=async()=>{try{await dbPatchR("schools/"+S.id,{own:AUTH.uid,ownn:myName()});S.own=AUTH.uid;S.ownn=myName();OWNC[S.id]=S.own;touchIndex(S.id);toast("Ab aap is school ke owner ho ✓");ownBar()}catch(e){toast("Nahi hua: "+e.message)}}}
   else if(S.own===AUTH.uid)t="Owner: aap. Dusre admin ko is school me change karne ke liye aapki permission leni padegi.";
   else t="Owner: "+(S.ownn||"dusra admin")+". Change karne ke liye unki permission lagegi.";
   b.append(el("p",{className:"note",textContent:t}));if(btn)b.append(btn);
-  if(ISDEV&&S.own){const rb=el("button",{className:"ghost",type:"button",textContent:"Owner hatao (Developer)",style:"margin-top:8px"});rb.onclick=async()=>{try{await dbDelR("schools/"+S.id+"/own");await dbDelR("schools/"+S.id+"/ownn");S.own="";S.ownn="";delete OWNC[S.id];ownBar()}catch(e){toast("Nahi hua: "+e.message)}};b.append(rb)}
+  if(ISDEV&&S.own){const rb=el("button",{className:"ghost",type:"button",textContent:"Owner hatao (Developer)",style:"margin-top:8px"});rb.onclick=async()=>{try{await dbDelR("schools/"+S.id+"/own");await dbDelR("schools/"+S.id+"/ownn");S.own="";S.ownn="";delete OWNC[S.id];touchIndex(S.id);ownBar()}catch(e){toast("Nahi hua: "+e.message)}};b.append(rb)}
+  if(ISDEV)b.append(ownXfer());
   v.prepend(b);
+}
+function ownXfer(){
+  const w=el("div",{style:"margin-top:10px"}),sel=el("select",{style:"width:100%;margin-bottom:6px"}),go2=el("button",{className:"go",type:"button",textContent:"Owner badlo (Developer)"});
+  sel.append(el("option",{value:"",textContent:"Naya owner chuno"}));
+  dbGetR("roles").then(R=>{Object.entries(R||{}).filter(([_,r])=>r&&r.r==="admin").sort((a,b)=>String(a[1].name||a[1].email||"").localeCompare(String(b[1].name||b[1].email||""))).forEach(([uid,r])=>{const o=el("option",{value:uid,textContent:r.name||r.email||uid});if(uid===S.own)o.disabled=true;sel.append(o)})}).catch(()=>{});
+  arm(go2,async()=>{
+    const uid=sel.value;if(!uid)return toast("Naya owner chuno");
+    const nm=sel.selectedOptions[0].textContent;
+    try{await dbPatchR("schools/"+S.id,{own:uid,ownn:nm});S.own=uid;S.ownn=nm;OWNC[S.id]=uid;await touchIndex(S.id);toast("Owner badal diya ✓");ownBar()}catch(e){toast("Nahi hua: "+e.message)}
+  },"Pakka? Tap again");
+  w.append(el("p",{className:"note",textContent:"Developer: is school ko kisi bhi admin ko de sakte ho. Naya owner hi iske changes bina permission ke kar payega."}),sel,go2);
+  return w;
 }
 (async function boot(){
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
