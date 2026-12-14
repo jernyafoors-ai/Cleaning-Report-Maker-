@@ -325,6 +325,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 
 <section class="view" id="v-share"></section>
 <section class="view" id="v-shares"></section>
+<section class="view" id="v-status"></section>
 <section class="view" id="v-admins"></section>
 <section class="view" id="v-examples"></section>
 <section class="view" id="v-sys"></section>
@@ -355,7 +356,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 <script>
 const _fe=window.fetch.bind(window);let _quiet=0;
 /* photo capture/upload/download happen in the background: never cover the screen with the Loading popup for them */
-const _qu=u=>{try{u=String(u&&u.url||u);return (typeof CFG!=="undefined"&&CFG&&CFG.sc&&u.indexOf(CFG.sc)===0)||/\/(ph|av)\//.test(u)}catch(e){return false}};
+const _qu=u=>{try{u=String(u&&u.url||u);return (typeof CFG!=="undefined"&&CFG&&CFG.sc&&u.indexOf(CFG.sc)===0)||/\/(ph|av|presence)\//.test(u)}catch(e){return false}};
 window.fetch=(...a)=>{if(_quiet>0||window._vwOn||_qu(a[0]))return _fe(...a);busy(1);return _fe(...a).finally(()=>busy(-1))};
 
 /* ================= basics ================= */
@@ -1306,8 +1307,8 @@ async function syncNow(){closeMenu();await pump();await refresh();if(cur==="dash
 addEventListener("online",()=>{pump();refresh().catch(()=>{});updBadge()});addEventListener("offline",()=>updBadge());
 
 /* ================= navigation + side menu ================= */
-const VIEWS=["login","dash","new","photos","prev","setup","share","shares","logos","admins","examples","sys"];
-const TITLES={login:"Login",dash:"All schools",new:"New school",photos:"Photos",prev:"Report preview",setup:"School setup",share:"Share progress",shares:"Shared links",logos:"Logos",admins:"Admins",examples:"Guide examples",sys:"Connection & Account"};
+const VIEWS=["login","dash","new","photos","prev","setup","share","shares","status","logos","admins","examples","sys"];
+const TITLES={login:"Login",dash:"All schools",new:"New school",photos:"Photos",prev:"Report preview",setup:"School setup",share:"Share progress",shares:"Shared links",status:"Live status",logos:"Logos",admins:"Admins",examples:"Guide examples",sys:"Connection & Account"};
 function closeMenu(){$("#drawer").classList.remove("open");$("#scrim").classList.remove("show");if(bTemp==="more"){bTemp=null;renderBnav()}}
 $("#ham").onclick=()=>{$("#drawer").classList.add("open");$("#scrim").classList.add("show")};$("#scrim").onclick=closeMenu;
 function go(v){
@@ -1315,12 +1316,12 @@ function go(v){
   if(ROLE==="tl"&&v!=="share")v="photos";
   if(ROLE==="admin"&&!S&&["photos","prev","setup","share"].includes(v))v="dash";
   if(v==="shares"&&!ISDEV)v="dash";
-  if(ROLE==="admin"&&((v==="logos"&&!(ISDEV||PERM.logos))||(v==="admins"&&!ISDEV)))v="dash";
+  if(ROLE==="admin"&&((v==="logos"&&!(ISDEV||PERM.logos))||(v==="admins"&&!ISDEV)||(v==="status"&&!(ISDEV||PERM.status))))v="dash";
   cur=v;document.body.classList.toggle("out",!ROLE);if(ROLE&&!window._exl){window._exl=1;loadEx()}
   VIEWS.forEach(x=>$("#v-"+x).classList.toggle("on",x===v));
   $("#tbt").textContent=(S&&["photos","prev","setup","share"].includes(v)?S.name+" — ":"")+(v==="sys"&&!ISDEV?"My account":TITLES[v]);
   renderMenu();renderBnav();closeMenu();window.scrollTo(0,0);
-  ({dash:loadDash,new:renderNew,photos:renderPhotos,prev:showPrev,setup:()=>{renderSetup();ownBar()},share:renderShare,shares:renderShares,logos:renderLogos,sys:renderSys,admins:renderAdmins,examples:renderExamples,login:renderLogin}[v]||(()=>{}))();
+  ({dash:loadDash,new:renderNew,photos:renderPhotos,prev:showPrev,setup:()=>{renderSetup();ownBar()},share:renderShare,shares:renderShares,status:renderStatus,logos:renderLogos,sys:renderSys,admins:renderAdmins,examples:renderExamples,login:renderLogin}[v]||(()=>{}))();
   updBadge();
 }
 function renderMenu(){
@@ -1331,7 +1332,7 @@ function renderMenu(){
   if(ROLE==="admin"){
     mh("Schools");mi("🏫  All schools","dash");mi("➕  New school","new");
     if(S){mh(S.name||"School");mi("📷  Photos","photos");mi("👁  Report preview","prev");mi("🔗  Share progress","share");mi("⚙  School setup","setup")}
-    mh("System");mi("🧩  Guide examples","examples");if(ISDEV)mi("🔗  Shared links","shares");if(ISDEV||PERM.logos)mi("🖼  Logos","logos");
+    mh("System");mi("🧩  Guide examples","examples");if(ISDEV)mi("🔗  Shared links","shares");if(ISDEV||PERM.status)mi("🟢  Live status","status");if(ISDEV||PERM.logos)mi("🖼  Logos","logos");
     if(ISDEV){mi("👥  Admins","admins");mi("🔌  Connection & Account","sys")}else mi("🔑  My account","sys");
   }else if(ROLE==="tl"){mh(S?S.name:"My school");mi("📷  Photos","photos");mi("🔗  Share progress","share");mi("📖  Photo guide",null,()=>{closeMenu();guide(null,null,null)});if(BIO_OK)mi(bioOn()?"🔓  Fingerprint / face unlock band karo":"🔐  Fingerprint / face unlock chalu karo",null,()=>{closeMenu();bioToggle()})}
   mh("");mi("↻  Sync now",null,syncNow);mi("⎋  Logout",null,logout);
@@ -1358,8 +1359,8 @@ async function authCall(path,body){
 const tlEmail=c=>"tl-"+c.toLowerCase()+"@dc-school.app",tlPass=c=>"tl_"+c;
 const loadRole=()=>dbGetR("roles/"+AUTH.uid);
 function applyRole(r){
-  if(r.r==="dev"){ROLE="admin";ISDEV=true;AID=AUTH.uid;PERM={logos:true,del:true}}
-  else if(r.r==="admin"){ROLE="admin";ISDEV=false;AID=AUTH.uid;PERM={logos:!!r.logos,del:!!r.del}}
+  if(r.r==="dev"){ROLE="admin";ISDEV=true;AID=AUTH.uid;PERM={logos:true,del:true,status:true}}
+  else if(r.r==="admin"){ROLE="admin";ISDEV=false;AID=AUTH.uid;PERM={logos:!!r.logos,del:!!r.del,status:!!r.status}}
   else if(r.r==="tl")ROLE="tl";
 }
 function signOutLocal(){AUTH=null;LS.del("auth");SS.del("auth");LS.del("sess");LS.del("role")}
@@ -1410,7 +1411,8 @@ async function tlLogin(code){
 }
 $("#tlb").onclick=()=>tlLogin();
 function wipeMem(){try{urlMem.clear();phInflight.clear();phFail.clear();OPM.clear();SB={};IDX={};IDXT=0;SYNC.dl=0;SYNC.local=false;SYNC.rfErr="";lastErr="";CUR_CODE=""}catch(e){}}
-async function logout(){try{await Promise.race([revokeGrants(),new Promise(r=>setTimeout(r,2500))])}catch(e){}ROLE=null;ISDEV=false;PERM={};AID=null;S=null;acts=[];wipeMem();signOutLocal();closeMenu();go("login")}
+async function logout(){try{await Promise.race([beat(true),new Promise(r=>setTimeout(r,1500))])}catch(e){}
+  try{await Promise.race([revokeGrants(),new Promise(r=>setTimeout(r,2500))])}catch(e){}ROLE=null;ISDEV=false;PERM={};AID=null;S=null;acts=[];wipeMem();signOutLocal();closeMenu();go("login")}
 function joinLink(){return location.origin+location.pathname+"#cfg="+btoa(JSON.stringify({f:CFG.fb,a:CFG.ak,s:CFG.sc,k:CFG.key,i:CFG.idt,t:CFG.tok,m:"tl"}))}
 
 /* ================= admin: dashboard + new school ================= */
@@ -1672,34 +1674,35 @@ async function renderAdmins(){
   const v=$("#v-admins");v.innerHTML="";let R={};
   try{R=await dbGetR("roles")||{}}catch(e){v.textContent="Load nahi hua: "+e.message;return}
   const em=el("input",{type:"text",placeholder:"Admin ka email",autocapitalize:"none",inputMode:"email"}),nm=el("input",{type:"text",placeholder:"Naam"}),pw=el("input",{type:"password",placeholder:"Password (kam se kam 6 akshar)",autocomplete:"new-password"});
-  const cl=el("input",{type:"checkbox"}),cd=el("input",{type:"checkbox"}),add=el("button",{className:"go",type:"button",textContent:"+ Admin banao"});
+  const cl=el("input",{type:"checkbox"}),cd=el("input",{type:"checkbox"}),cs=el("input",{type:"checkbox"}),add=el("button",{className:"go",type:"button",textContent:"+ Admin banao"});
   add.onclick=async()=>{
     const email=em.value.trim().toLowerCase(),name=nm.value.trim(),pass=pw.value;
     if(!email||!name)return toast("Naam aur email likho.");if(pass.length<6)return toast("Password kam se kam 6 akshar ka ho.");
     add.disabled=true;
     try{
       const id=await getOrCreateUser(email,pass);
-      await dbPutR("roles/"+id,{r:"admin",name,email,logos:cl.checked,del:cd.checked});
+      await dbPutR("roles/"+id,{r:"admin",name,email,logos:cl.checked,del:cd.checked,status:cs.checked});
       toast("Admin ban gaya ✓ Ab unhe link aur password do.");renderAdmins();
     }catch(e){toast(e.message,7000)}finally{add.disabled=false}
   };
   v.append(el("div",{className:"card"},el("h2",{textContent:"Naya admin banao"}),
     el("p",{className:"note",textContent:"Admin schools bana sakta hai, activities badal sakta hai, photos / report dekh aur download kar sakta hai, aur team leader ko link bhej sakta hai. Connection (Drive / Firebase) aur doosre admins sirf Developer ke paas rehte hain."}),
     el("label",{},"Naam",nm),el("label",{},"Email",em),el("label",{},"Password",pw),
-    el("label",{className:"chk"},cl,"Logos badal sakta hai"),el("label",{className:"chk"},cd,"School delete kar sakta hai"),add));
+    el("label",{className:"chk"},cl,"Logos badal sakta hai"),el("label",{className:"chk"},cd,"School delete kar sakta hai"),el("label",{className:"chk"},cs,"Live status (kaun online hai) dekh sakta hai"),add));
   const inv=el("button",{className:"go alt",type:"button",textContent:"Admin link copy karo"});
   inv.onclick=async()=>{const l=cfgLink();try{await navigator.clipboard.writeText(l);toast("Link copy ho gaya ✓ Password alag se batao.")}catch(e){prompt("Link copy karo:",l)}};
   v.append(el("div",{className:"card"},el("h2",{textContent:"Admin link"}),el("p",{className:"note",textContent:"Ye link naye admin ke device par connection set kar deta hai. Phir wo apne email aur password se login karega. Password link me nahi hota."}),inv));
   const ents=Object.entries(R).filter(([_,x])=>x&&x.r==="admin").sort((a,b)=>(a[1].name||"").localeCompare(b[1].name||""));
   if(!ents.length)v.append(el("p",{className:"note",textContent:"Abhi koi extra admin nahi hai."}));
   ents.forEach(([id,x])=>{
-    const c1=el("input",{type:"checkbox",checked:!!x.logos}),c2=el("input",{type:"checkbox",checked:!!x.del});
+    const c1=el("input",{type:"checkbox",checked:!!x.logos}),c2=el("input",{type:"checkbox",checked:!!x.del}),c3=el("input",{type:"checkbox",checked:!!x.status});
+    c3.onchange=()=>dbPatchR("roles/"+id,{status:c3.checked}).catch(()=>{c3.checked=!c3.checked;toast("Save nahi hua")});
     c1.onchange=()=>dbPatchR("roles/"+id,{logos:c1.checked}).catch(()=>toast("Save nahi hua"));c2.onchange=()=>dbPatchR("roles/"+id,{del:c2.checked}).catch(()=>toast("Save nahi hua"));
     const rb=el("button",{className:"ghost",type:"button",textContent:"Password reset email bhejo"}),db=el("button",{className:"ghost bad",type:"button",textContent:"Admin hatao"});
     rb.onclick=async()=>{try{await authCall("sendOobCode",{requestType:"PASSWORD_RESET",email:x.email});toast("Reset email bhej diya ✓")}catch(e){toast(e.message)}};
     arm(db,async()=>{try{await dbDelR("roles/"+id);toast("Admin ka access hata diya.");renderAdmins()}catch(e){toast("Nahi hata: "+e.message)}},"Pakka? Tap again");
     v.append(el("div",{className:"card"},el("h2",{textContent:x.name||"Admin"}),el("p",{className:"note",textContent:x.email||""}),
-      el("label",{className:"chk"},c1,"Logos badal sakta hai"),el("label",{className:"chk"},c2,"School delete kar sakta hai"),
+      el("label",{className:"chk"},c1,"Logos badal sakta hai"),el("label",{className:"chk"},c2,"School delete kar sakta hai"),el("label",{className:"chk"},c3,"Live status (kaun online hai) dekh sakta hai"),
       el("div",{className:"rowb"},rb,db)));
   });
 }
@@ -2317,6 +2320,50 @@ function ownXfer(){
   },"Pakka? Tap again");
   w.append(el("p",{className:"note",textContent:"Developer: is school ko kisi bhi admin ko de sakte ho. Naya owner hi iske changes bina permission ke kar payega."}),sel,go2);
   return w;
+}
+
+/* ================= live status (who is online) ================= */
+let _bt=0;
+async function beat(off){
+  if(!AUTH||!cfgOk()||ISDEV||(ROLE!=="admin"&&ROLE!=="tl"))return;
+  if(!off){if(document.hidden||navigator.onLine===false||Date.now()-_bt<45000)return;_bt=Date.now()}
+  try{await fb("PUT","presence/"+AUTH.uid,{t:off?0:{".sv":"timestamp"},r:ROLE,n:ROLE==="tl"?"Team leader":myName(),sid:ROLE==="tl"&&S?S.id:"",sn:ROLE==="tl"&&S?(S.name||"").slice(0,120):""})}catch(e){}
+}
+setInterval(beat,20000);document.addEventListener("visibilitychange",()=>{if(!document.hidden)beat()});
+let STT=0;
+const agoTxt=t=>{const m=Math.floor((Date.now()-t)/60000);return m<1?"abhi":m<60?m+" min pehle":m<1440?Math.floor(m/60)+" ghante pehle":new Date(t).toLocaleDateString("en-GB",{day:"numeric",month:"short"})};
+async function renderStatus(){
+  const v=$("#v-status");v.innerHTML="";clearInterval(STT);STT=0;
+  if(!(ISDEV||PERM.status))return;
+  const sum=el("h2"),q=el("input",{type:"text",placeholder:"🔍 Naam / school…"}),box=el("div");
+  v.append(el("div",{className:"card"},sum,el("p",{className:"note",textContent:"Online = pichhle 2 minute me app khula tha. Phone lock / app band / net nahi ho to 1–2 minute baad Offline dikhega. Har 30 second me apne aap update hota hai."+(ISDEV?"":" Sirf wo log dikhte hain jo pichhle 30 din me kabhi online aaye.")}),q),box);
+  let rows=[];
+  const draw=()=>{
+    const now=Date.now(),on=x=>x.t>0&&now-x.t<120000,t=q.value.trim().toLowerCase();
+    rows.sort((a,b)=>(on(b)-on(a))||(b.t-a.t)||(a.n+a.sn).localeCompare(b.n+b.sn));
+    const nOn=rows.filter(on).length;sum.textContent="🟢 "+nOn+" Online  ·  ⚪ "+(rows.length-nOn)+" Offline";
+    box.innerHTML="";let n=0;
+    rows.filter(x=>!t||(x.n+" "+x.sn+" "+x.r).toLowerCase().includes(t)).forEach(x=>{
+      const o=on(x);n++;
+      box.append(el("div",{className:"shi",style:"display:flex;align-items:center;gap:10px"},
+        el("span",{style:"font-size:18px",textContent:o?"🟢":"⚪"}),
+        el("div",{style:"flex:1;min-width:0"},el("b",{textContent:x.n||"—"}),el("div",{className:"m",style:"margin:2px 0 0",textContent:(x.r==="admin"?"Admin":"Team leader")+(x.sn?" · "+x.sn:"")})),
+        el("span",{style:"font-size:12.5px;font-weight:700;white-space:nowrap;color:"+(o?"var(--a)":"var(--mut)"),textContent:o?"Online":!x.t?(x.seen===false?"Kabhi nahi aaya":"Logout / offline"):agoTxt(x.t)})));
+    });
+    if(!n)box.append(el("p",{className:"note",textContent:"Koi nahi mila."}));
+  };
+  const load=async()=>{
+    let P={},R=null;
+    try{P=await dbGetR("presence")||{}}catch(e){box.textContent="Load nahi hua: "+e.message;return}
+    if(ISDEV){try{R=await dbGetR("roles")||{};await ensureIdx(false)}catch(e){R=null}}
+    const out=[],now=Date.now();
+    if(R)Object.entries(R).forEach(([uid,x])=>{if(!x||(x.r!=="admin"&&x.r!=="tl"))return;const p=P[uid];out.push({uid,t:(p&&p.t)||0,seen:!!p,r:x.r,n:x.r==="admin"?(x.name||"Admin"):"Team leader",sn:x.r==="tl"?((IDX[x.sid]&&IDX[x.sid].name)||(p&&p.sn)||""):""})});
+    else Object.entries(P).forEach(([uid,p])=>{if(p&&p.t&&now-p.t<30*864e5)out.push({uid,t:p.t,seen:true,r:p.r,n:p.n||"",sn:p.sn||""})});
+    rows=out;draw();
+  };
+  q.oninput=draw;
+  await load();
+  STT=setInterval(()=>{if(cur!=="status"){clearInterval(STT);STT=0;return}if(!document.hidden)load()},30000);
 }
 /* ================= progress sharing (TL / Admin / Developer create) + supervisor read-only view ================= */
 const vwEmail=c=>"vw-"+c.toLowerCase()+"@dc-school.app",vwPass=c=>"vw_"+c;
