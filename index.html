@@ -201,6 +201,53 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 .arx{font-weight:700;font-size:15px;margin:8px 0 12px}
 .arbt{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
 .c.swp{cursor:pointer}.c.sel{outline:3px solid #0e7c86;outline-offset:-3px}
+
+/* ===== Supervisor progress view (read-only) ===== */
+#vwv{position:fixed;inset:0;z-index:60;background:var(--bg);color:var(--ink);overflow-y:auto;-webkit-overflow-scrolling:touch;display:none;padding:0 0 40px}
+#vwv.on{display:block}
+.vwtop{position:sticky;top:0;z-index:2;background:var(--card);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px}
+.vwtop b{flex:1;min-width:0;font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vwlive{font-size:12px;color:var(--a);font-weight:700;white-space:nowrap}
+.vwlive i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--a);margin-right:5px;animation:vwp 1.6s infinite}
+@keyframes vwp{50%{opacity:.25}}
+.vwbody{max-width:960px;margin:0 auto;padding:12px}
+.vwhead h1{font-size:20px;margin:0 0 4px;line-height:1.25}
+.vwhead .ttl{font-size:12.5px;font-weight:800;letter-spacing:.05em;color:var(--acc);margin-bottom:6px}
+.vwmeta{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin:6px 0 10px}
+.vwmeta span b{color:var(--mut);font-weight:600;margin-right:4px}
+.vwbar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}
+.vwbar i{display:block;height:100%;background:var(--a);transition:width .4s}
+.vwsum{display:flex;justify-content:space-between;font-size:13px;color:var(--mut);margin-top:5px}
+.vwact h2{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+.vwact h2 em{font-style:normal;font-size:12.5px;font-weight:700;color:var(--mut);white-space:nowrap;padding:2px 8px;border:1px solid var(--line);border-radius:10px}
+.vwact h2 em.ok{color:var(--a);border-color:var(--a)}
+.vwrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.vwz{min-width:0;border:2px dashed var(--line);border-radius:8px;padding:5px}
+.vwz.full{border-style:solid}
+.vwz .tag{display:flex;justify-content:space-between;font-size:12.5px;font-weight:800;margin-bottom:5px}
+.vwz[data-s="0"] .tag{color:var(--b)}.vwz[data-s="1"] .tag{color:var(--d)}.vwz[data-s="2"] .tag{color:var(--a)}
+.vwz .tag span:last-child{color:var(--mut);font-weight:600}
+.vwz .sl{display:flex;flex-direction:column;gap:6px}
+.vwt{position:relative;aspect-ratio:1;border:1.5px dashed var(--line);border-radius:6px;overflow:hidden;background:var(--bg);display:flex;align-items:center;justify-content:center;color:var(--mut);font-size:22px}
+.vwt.has{border-style:solid;cursor:zoom-in}
+.vwt img{width:100%;height:100%;object-fit:cover;display:block}
+.vwt .al{position:absolute;left:3px;top:3px;min-width:18px;height:18px;border-radius:9px;background:rgba(0,0,0,.65);color:#fff;font-size:11px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 4px;z-index:1}
+.vwt.ld::after{content:"";width:22px;height:22px;border:3px solid var(--line);border-top-color:var(--acc);border-radius:50%;animation:vws .8s linear infinite;position:absolute}
+@keyframes vws{to{transform:rotate(360deg)}}
+.vwt.bad::after{content:"⚠";border:0;animation:none;width:auto;height:auto;font-size:20px}
+.vwft{text-align:center;color:var(--mut);font-size:12.5px;margin:18px 0}
+#vwlb{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.94);display:none;flex-direction:column}
+#vwlb.on{display:flex}
+#vwlb .t{display:flex;justify-content:space-between;align-items:center;color:#fff;padding:calc(10px + env(safe-area-inset-top,0px)) 14px 10px;font-size:14px}
+#vwlb .s{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;padding:0 8px}
+#vwlb img{max-width:100%;max-height:100%;object-fit:contain}
+#vwlb button{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:20px;min-width:44px;height:44px;font-size:20px;cursor:pointer}
+#vwlb .b{display:flex;justify-content:center;gap:16px;padding:12px 0 calc(14px + env(safe-area-inset-bottom,0px))}
+.scw{position:relative}.scw .sc{width:100%}.scw .scs{position:absolute;top:8px;right:8px;padding:5px 9px;border-radius:16px;background:var(--card);z-index:1}
+.shl{display:flex;flex-direction:column;gap:6px}
+.shc{font:800 20px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.12em;color:var(--acc)}
+.shi{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px;background:var(--card)}
+.shi .m{font-size:12.5px;color:var(--mut);margin:2px 0 8px}
 </style>
 </head>
 <body class="out">
@@ -220,6 +267,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
     <label>Apne supervisor / manager / coordinator ka diya hua login code yaha likho<input type="text" id="tlc" autocapitalize="characters" placeholder="e.g. K7M2QXPA"></label>
     <button class="go alt" id="tlb">Open my school</button>
     <button class="ghost hide" id="bioBtn" type="button" style="margin-top:8px;width:100%">🔐 Fingerprint / face / screen lock se kholo</button>
+    <h3 style="margin-top:22px">Supervisor (sirf progress dekhna)</h3>
+    <label>Team leader / admin ne jo progress code diya wo yaha likho<input type="text" id="vwc" autocapitalize="characters" placeholder="e.g. 7QK2MXPA"></label>
+    <button class="go alt" id="vwb" type="button">View progress</button>
     <div id="swrow" class="note" style="margin-top:16px"><button class="ghost" id="swadmin" type="button">Main admin hun</button></div>
   </div>
   <details class="card" id="conn"><summary>Connection setup (sirf developer)</summary>
@@ -273,6 +323,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
   </div>
 </section>
 
+<section class="view" id="v-share"></section>
+<section class="view" id="v-shares"></section>
 <section class="view" id="v-admins"></section>
 <section class="view" id="v-examples"></section>
 <section class="view" id="v-sys"></section>
@@ -295,6 +347,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 <div id="bq" role="dialog" aria-modal="true"><div class="blc"><h2>🔐 Fingerprint / face unlock chalu karein?</h2><p class="note">Agli baar code dalne ki zarurat nahi padegi. Phone ka fingerprint, face ya screen lock use hoga.</p><button class="go" id="bqy" type="button">Chalu karo</button><p><button class="ghost" id="bqn" type="button">Baad me</button></p></div></div>
 <div id="pm" role="dialog" aria-modal="true"><div class="blc"><h2>🔒 Permission chahiye</h2><p class="note" id="pmt"></p><button class="go" id="pmy" type="button">Permission maango</button><p><button class="ghost" id="pmn" type="button">Cancel</button></p></div></div>
 <div id="pr" role="dialog" aria-modal="true"><div class="blc"><h2>🔔 Edit permission request</h2><p class="note" id="prt"></p><button class="go" id="pry" type="button">Allow (30 min)</button><p><button class="ghost" id="prn" type="button">Deny</button></p></div></div>
+<div id="vwv" aria-label="School progress"></div>
+<div id="vwlb" role="dialog" aria-label="Photo"><div class="t"><span id="vwlc"></span><button type="button" id="vwlx" aria-label="Close">✕</button></div><div class="s"><img id="vwli" alt=""></div><div class="b"><button type="button" id="vwlp" aria-label="Previous">‹</button><button type="button" id="vwln" aria-label="Next">›</button></div></div>
 <div id="toast" role="status"></div>
 <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -302,7 +356,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 const _fe=window.fetch.bind(window);let _quiet=0;
 /* photo capture/upload/download happen in the background: never cover the screen with the Loading popup for them */
 const _qu=u=>{try{u=String(u&&u.url||u);return (typeof CFG!=="undefined"&&CFG&&CFG.sc&&u.indexOf(CFG.sc)===0)||/\/(ph|av)\//.test(u)}catch(e){return false}};
-window.fetch=(...a)=>{if(_quiet>0||_qu(a[0]))return _fe(...a);busy(1);return _fe(...a).finally(()=>busy(-1))};
+window.fetch=(...a)=>{if(_quiet>0||window._vwOn||_qu(a[0]))return _fe(...a);busy(1);return _fe(...a).finally(()=>busy(-1))};
 
 /* ================= basics ================= */
 const STAGES=["Before","During","After"],SK=["b","d","a"],MAXP=3;
@@ -1252,20 +1306,21 @@ async function syncNow(){closeMenu();await pump();await refresh();if(cur==="dash
 addEventListener("online",()=>{pump();refresh().catch(()=>{});updBadge()});addEventListener("offline",()=>updBadge());
 
 /* ================= navigation + side menu ================= */
-const VIEWS=["login","dash","new","photos","prev","setup","logos","admins","examples","sys"];
-const TITLES={login:"Login",dash:"All schools",new:"New school",photos:"Photos",prev:"Report preview",setup:"School setup",logos:"Logos",admins:"Admins",examples:"Guide examples",sys:"Connection & Account"};
+const VIEWS=["login","dash","new","photos","prev","setup","share","shares","logos","admins","examples","sys"];
+const TITLES={login:"Login",dash:"All schools",new:"New school",photos:"Photos",prev:"Report preview",setup:"School setup",share:"Share progress",shares:"Shared links",logos:"Logos",admins:"Admins",examples:"Guide examples",sys:"Connection & Account"};
 function closeMenu(){$("#drawer").classList.remove("open");$("#scrim").classList.remove("show");if(bTemp==="more"){bTemp=null;renderBnav()}}
 $("#ham").onclick=()=>{$("#drawer").classList.add("open");$("#scrim").classList.add("show")};$("#scrim").onclick=closeMenu;
 function go(v){
   if(!ROLE)v="login";
-  if(ROLE==="tl")v="photos";
-  if(ROLE==="admin"&&!S&&["photos","prev","setup"].includes(v))v="dash";
+  if(ROLE==="tl"&&v!=="share")v="photos";
+  if(ROLE==="admin"&&!S&&["photos","prev","setup","share"].includes(v))v="dash";
+  if(v==="shares"&&!ISDEV)v="dash";
   if(ROLE==="admin"&&((v==="logos"&&!(ISDEV||PERM.logos))||(v==="admins"&&!ISDEV)))v="dash";
   cur=v;document.body.classList.toggle("out",!ROLE);if(ROLE&&!window._exl){window._exl=1;loadEx()}
   VIEWS.forEach(x=>$("#v-"+x).classList.toggle("on",x===v));
-  $("#tbt").textContent=(S&&["photos","prev","setup"].includes(v)?S.name+" — ":"")+(v==="sys"&&!ISDEV?"My account":TITLES[v]);
+  $("#tbt").textContent=(S&&["photos","prev","setup","share"].includes(v)?S.name+" — ":"")+(v==="sys"&&!ISDEV?"My account":TITLES[v]);
   renderMenu();renderBnav();closeMenu();window.scrollTo(0,0);
-  ({dash:loadDash,new:renderNew,photos:renderPhotos,prev:showPrev,setup:()=>{renderSetup();ownBar()},logos:renderLogos,sys:renderSys,admins:renderAdmins,examples:renderExamples,login:renderLogin}[v]||(()=>{}))();
+  ({dash:loadDash,new:renderNew,photos:renderPhotos,prev:showPrev,setup:()=>{renderSetup();ownBar()},share:renderShare,shares:renderShares,logos:renderLogos,sys:renderSys,admins:renderAdmins,examples:renderExamples,login:renderLogin}[v]||(()=>{}))();
   updBadge();
 }
 function renderMenu(){
@@ -1275,10 +1330,10 @@ function renderMenu(){
   d.append(el("div",{className:"brand",textContent:"Deep Cleaning Reports"}),el("div",{className:"note",style:"padding:0 12px;margin:0",textContent:ROLE==="admin"?(ISDEV?"Developer":"Admin"):ROLE==="tl"?"Team leader":""}));
   if(ROLE==="admin"){
     mh("Schools");mi("🏫  All schools","dash");mi("➕  New school","new");
-    if(S){mh(S.name||"School");mi("📷  Photos","photos");mi("👁  Report preview","prev");mi("⚙  School setup","setup")}
-    mh("System");mi("🧩  Guide examples","examples");if(ISDEV||PERM.logos)mi("🖼  Logos","logos");
+    if(S){mh(S.name||"School");mi("📷  Photos","photos");mi("👁  Report preview","prev");mi("🔗  Share progress","share");mi("⚙  School setup","setup")}
+    mh("System");mi("🧩  Guide examples","examples");if(ISDEV)mi("🔗  Shared links","shares");if(ISDEV||PERM.logos)mi("🖼  Logos","logos");
     if(ISDEV){mi("👥  Admins","admins");mi("🔌  Connection & Account","sys")}else mi("🔑  My account","sys");
-  }else if(ROLE==="tl"){mh(S?S.name:"My school");mi("📷  Photos","photos");mi("📖  Photo guide",null,()=>{closeMenu();guide(null,null,null)});if(BIO_OK)mi(bioOn()?"🔓  Fingerprint / face unlock band karo":"🔐  Fingerprint / face unlock chalu karo",null,()=>{closeMenu();bioToggle()})}
+  }else if(ROLE==="tl"){mh(S?S.name:"My school");mi("📷  Photos","photos");mi("🔗  Share progress","share");mi("📖  Photo guide",null,()=>{closeMenu();guide(null,null,null)});if(BIO_OK)mi(bioOn()?"🔓  Fingerprint / face unlock band karo":"🔐  Fingerprint / face unlock chalu karo",null,()=>{closeMenu();bioToggle()})}
   mh("");mi("↻  Sync now",null,syncNow);mi("⎋  Logout",null,logout);
 }
 
@@ -1390,7 +1445,10 @@ function drawCards(){
   if(!list.length){box.append(el("p",{className:"note",textContent:Object.keys(IDX).length?"Koi school nahi mila.":"Abhi koi school nahi hai. “+ New school” se shuru karo."}));return}
   list.forEach(([sid,v])=>{
     const b=el("button",{className:"sc",type:"button"},el("b",{textContent:v.name||"(no name)"}),el("span",{textContent:(v.fc?v.fc+"  •  ":"")+"📷 "+(v.n||0)+" photos"}),el("br"),el("span",{textContent:v.u?"Updated "+new Date(v.u).toLocaleDateString("en-GB",{day:"numeric",month:"short"}):""}),...(v.on===undefined?[]:[el("br"),el("span",{className:"ow"},"👤 ",el("span",{textContent:v.on||"Koi owner nahi"}))]));
-    b.onclick=async()=>{try{await openSchool(sid);go("photos")}catch(e){if(e&&e.name==="BlockedError")toast("App ki dusri window band karo, tabhi update poora hoga.",9000);else toast("Open nahi hua: "+e.message)}};box.append(b);
+    b.onclick=async()=>{try{await openSchool(sid);go("photos")}catch(e){if(e&&e.name==="BlockedError")toast("App ki dusri window band karo, tabhi update poora hoga.",9000);else toast("Open nahi hua: "+e.message)}};
+    const sb=el("button",{className:"scs ghost",type:"button",textContent:"🔗"});sb.setAttribute("aria-label","Share progress link");sb.title="Share progress";
+    sb.onclick=async e=>{e.stopPropagation();try{await openSchool(sid);go("share")}catch(x){toast("Open nahi hua: "+x.message)}};
+    box.append(el("div",{className:"scw"},b,sb));
   });
 }
 $("#q").oninput=drawCards;$("#newbtn").onclick=()=>go("new");
@@ -1502,6 +1560,7 @@ async function delAct(a){
 async function deleteSchool(){
   const id=S.id,tl=S.tluid;
   try{
+    try{const V=await dbGetR("vshares/"+id)||{};for(const c of Object.keys(V)){try{if(V[c]&&V[c].u)await dbDelR("roles/"+V[c].u)}catch(e){}}await dbDelR("vshares/"+id)}catch(e){}
     IDXT=0;await dbDelR("schools/"+id);await dbDelR("index/"+id);if(tl)await dbDelR("roles/"+tl);rcDrop(id);
     sc({action:"deleteSchool",sid:id}).catch(()=>{});
     for(const q of (await lall("queue")))if(q.sid===id)await ldel("queue",q.pid);
@@ -2259,10 +2318,241 @@ function ownXfer(){
   w.append(el("p",{className:"note",textContent:"Developer: is school ko kisi bhi admin ko de sakte ho. Naya owner hi iske changes bina permission ke kar payega."}),sel,go2);
   return w;
 }
+/* ================= progress sharing (TL / Admin / Developer create) + supervisor read-only view ================= */
+const vwEmail=c=>"vw-"+c.toLowerCase()+"@dc-school.app",vwPass=c=>"vw_"+c;
+const vwLink=c=>location.origin+location.pathname+"#vw="+btoa(JSON.stringify({f:CFG.fb,a:CFG.ak,s:CFG.sc,k:CFG.key,i:CFG.idt,t:CFG.tok,c}));
+const vwDate=t=>t?new Date(t).toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"}):"";
+async function makeVW(){
+  for(let n=0;n<5;n++){
+    const code=genCode();
+    try{const j=await authCall("signUp",{email:vwEmail(code),password:vwPass(code),returnSecureToken:true});return {code,uid:j.localId}}
+    catch(e){if(!/pehle se hai/.test(e.message))throw e}
+  }
+  throw new Error("Code nahi ban paya, dobara try karo.");
+}
+async function createShare(){
+  if(!S)throw new Error("School khula nahi hai.");
+  const sid=S.id;
+  try{const ex=await dbGetR("vshares/"+sid);if(ex&&Object.keys(ex).length)throw new Error("Is school ka link pehle se bana hua hai.")}catch(e){if(/pehle se/.test(e.message))throw e}
+  const v=await makeVW(),br=ROLE==="tl"?"Team leader":ISDEV?"Developer":"Admin";
+  try{
+    await dbPutR("roles/"+v.uid,{r:"vw",sid});
+    await dbPutR("vshares/"+sid+"/"+v.code,{u:v.uid,t:Date.now(),n:S.name||"",fc:S.fc||"",by:AUTH.uid,byn:ROLE==="tl"?"Team leader":myName(),br});
+  }catch(e){try{await dbDelR("roles/"+v.uid)}catch(x){}throw e}
+  return v.code;
+}
+async function revokeShare(sid,code,r){
+  if(r&&r.u)await dbDelR("roles/"+r.u);
+  await dbDelR("vshares/"+sid+"/"+code);
+}
+const copyTxt=async(t,ok)=>{try{await navigator.clipboard.writeText(t);toast(ok)}catch(e){prompt("Copy karo:",t)}};
+function shareItem(code,r,sid,reload,showSchool){
+  const w=el("div",{className:"shi"}),link=vwLink(code);
+  const text="📊 "+(r.n||"School")+" — school progress (live)\nLink: "+link+"\nCode: "+code;
+  w.append(el("div",{className:"shc",textContent:code}),
+    el("div",{className:"m",textContent:(showSchool?(r.n||"School")+(r.fc?" · FC "+r.fc:"")+" — ":"")+"Banaya: "+(r.br||"")+(r.byn&&r.byn!==r.br?" ("+r.byn+")":"")+" · "+vwDate(r.t)}));
+  const row=el("div",{className:"rowb"});
+  const sh=el("button",{className:"go",type:"button",textContent:"📤 Share"});
+  sh.onclick=async()=>{try{if(navigator.share){await navigator.share({text});return}}catch(e){if(e&&e.name==="AbortError")return}window.open("https://wa.me/?text="+encodeURIComponent(text),"_blank")};
+  const cl=el("button",{className:"ghost",type:"button",textContent:"Copy link"});cl.onclick=()=>copyTxt(link,"Link copy ho gaya ✓");
+  const cc=el("button",{className:"ghost",type:"button",textContent:"Copy code"});cc.onclick=()=>copyTxt(code,"Code copy ho gaya ✓");
+  const op=el("button",{className:"ghost",type:"button",textContent:"👁 Dekho"});op.onclick=()=>window.open(link,"_blank");
+  const rv=el("button",{className:"ghost",type:"button",textContent:"🚫 Band karo",style:"color:var(--bad)"});
+  arm(rv,async()=>{try{await revokeShare(sid,code,r);toast("Link band ho gaya ✓");reload()}catch(e){toast("Nahi hua: "+e.message,6000)}},"Pakka? Tap again");
+  row.append(sh,cl,cc,op,rv);w.append(row);return w;
+}
+async function renderShare(){
+  const v=$("#v-share");v.innerHTML="";if(!S)return;
+  const sid=S.id,top=el("div",{className:"card"});
+  top.append(el("h2",{textContent:S.name||"School"}),el("p",{className:"note",textContent:"Is school ka ek hi progress link banta hai. Ek baar bhej do, wo hamesha live update hota rahega. Dobara bhejne ki zarurat nahi. Supervisor sirf dekh sakta hai, Asteco / EFS logo nahi aata."}));
+  v.append(top);
+  const list=el("div");v.append(list);list.append(el("p",{className:"note",textContent:"Load ho raha hai…"}));
+  let R={};try{R=await dbGetR("vshares/"+sid)||{}}catch(e){list.textContent="Load nahi hua: "+e.message;return}
+  list.innerHTML="";
+  const ks=Object.keys(R).filter(k=>R[k]).sort((a,b)=>(R[b].t||0)-(R[a].t||0));
+  if(!ks.length){
+    const gen=el("button",{className:"go",type:"button",textContent:"➕ Is school ka link + code banao"});
+    gen.onclick=async()=>{gen.disabled=true;try{await createShare();toast("Link ban gaya ✓ Ab Share dabao.");renderShare()}catch(e){toast(e.message,7000);if(/pehle se/.test(e.message))renderShare()}finally{gen.disabled=false}};
+    list.append(gen);return;
+  }
+  ks.forEach(c=>list.append(shareItem(c,R[c],sid,renderShare,false)));
+  list.append(el("p",{className:"note",textContent:"Link kharab ho gaya ya kisi ko rokna hai? “Band karo” dabao, phir naya link bana lo."}));
+}
+async function renderShares(){
+  const v=$("#v-shares");v.innerHTML="";
+  let R={};try{R=await dbGetR("vshares")||{}}catch(e){v.textContent="Load nahi hua: "+e.message;return}
+  try{await ensureIdx(false)}catch(e){}
+  const rows=[];Object.entries(R).forEach(([sid,m])=>Object.entries(m||{}).forEach(([c,r])=>{if(r)rows.push({sid,c,r:{...r,n:(IDX[sid]&&IDX[sid].name)||r.n||"School",fc:(IDX[sid]&&IDX[sid].fc)||r.fc||""}})}));
+  rows.sort((a,b)=>a.r.n.localeCompare(b.r.n)||(b.r.t||0)-(a.r.t||0));
+  const head=el("div",{className:"card"},el("h2",{textContent:"Shared links — "+rows.length+" chalu"}),el("p",{className:"note",textContent:"Kaun sa code kis school ka hai, kisne banaya aur kab. Yahan se koi bhi link band kar sakte ho."}));
+  const q=el("input",{type:"text",placeholder:"🔍 School / code / banane wala…"});head.append(q);v.append(head);
+  const box=el("div");v.append(box);
+  const draw=()=>{
+    const t=q.value.trim().toLowerCase();box.innerHTML="";let last="",n=0;
+    rows.filter(x=>!t||(x.r.n+" "+x.r.fc+" "+x.c+" "+(x.r.byn||"")+" "+(x.r.br||"")).toLowerCase().includes(t)).forEach(x=>{
+      if(x.sid!==last){last=x.sid;box.append(el("h3",{textContent:x.r.n+(x.r.fc?" · FC "+x.r.fc:"")}))}
+      box.append(shareItem(x.c,x.r,x.sid,renderShares,false));n++;
+    });
+    if(!n)box.append(el("p",{className:"note",textContent:rows.length?"Kuch nahi mila.":"Abhi koi link nahi bana."}));
+  };
+  q.oninput=draw;draw();
+}
+
+/* ---- supervisor view: separate login (role "vw"), read-only, never touches the normal app session ---- */
+let VW=null,VA=null,VL=null;
+async function vwTok(){
+  if(VA&&Date.now()<VA.exp)return VA.id;
+  const j=await authCall("signInWithPassword",{email:vwEmail(VW.code),password:vwPass(VW.code),returnSecureToken:true});
+  VA={id:j.idToken,exp:Date.now()+Math.max(60,(+j.expiresIn||3600)-120)*1000,uid:j.localId};return VA.id;
+}
+async function vwGet(path){
+  const t=await vwTok();let r;
+  try{r=await fetch(fbu(path)+"?auth="+encodeURIComponent(t))}catch(e){throw new Error("OFFLINE")}
+  if(r.status===401||r.status===403)throw new Error("CLOSED");
+  if(!r.ok)throw new Error("Database error "+r.status);
+  const x=await r.text();return x?JSON.parse(x):null;
+}
+function vwClose(){if(!VW)return;clearTimeout(VW.tm);if(VW.io)VW.io.disconnect();VW=null;VA=null;window._vwOn=false;$("#vwv").className="";$("#vwv").innerHTML=""}
+function vwMsg(e){
+  const m=(e&&e.message)||"";
+  if(m==="CLOSED"||/galat/.test(m))return "Ye link / code ab chalu nahi hai ya galat hai. Jisne bheja unse naya link maango.";
+  if(m==="GONE")return "Ye school ab available nahi hai.";
+  if(m==="OFFLINE")return "Internet nahi hai. Net chalu karke dobara try karo.";
+  return m||"Kuch gadbad hui.";
+}
+function vwShell(title,body,close){
+  const root=$("#vwv");root.className="on";root.innerHTML="";
+  const top=el("div",{className:"vwtop"},el("b",{textContent:title}));
+  if(close){const x=el("button",{className:"ghost",type:"button",textContent:"✕ Band"});x.onclick=vwClose;top.append(x)}
+  root.append(top,el("div",{className:"vwbody"},body));return root;
+}
+async function startViewer(code,fromLink){
+  code=String(code||"").trim().toUpperCase();
+  if(!code)return toast("Code likho.");
+  if(!cfgOk())return toast("Connection set nahi hai. Link se kholo ya developer se baat karo.");
+  vwClose();VW={code,link:!!fromLink,sid:null,ver:null,d:null,acts:[],tm:0,io:null};VA=null;window._vwOn=true;
+  vwShell("School progress",el("p",{className:"note",textContent:"Load ho raha hai…"}),!fromLink);
+  try{
+    await vwTok();
+    const role=await vwGet("roles/"+VA.uid);
+    if(!role||role.r!=="vw"||!role.sid)throw new Error("CLOSED");
+    VW.sid=role.sid;await vwLoad();vwPoll();
+  }catch(e){
+    if(!VW)return;
+    if(!fromLink){const m=vwMsg(e);vwClose();return toast(m,6000)}
+    const retry=el("button",{className:"go",type:"button",textContent:"Dobara try karo"});retry.onclick=()=>startViewer(code,true);
+    vwShell("School progress",el("div",{className:"card"},el("p",{textContent:vwMsg(e)}),retry),false);
+  }
+}
+async function vwLoad(){
+  const sid=VW.sid,F=["name","fc","d1","d2","yr","ttl","reg","sub","bar","ver"];
+  const [ac,...vals]=await Promise.all([vwGet("schools/"+sid+"/acts"),...F.map(k=>vwGet("schools/"+sid+"/"+k))]);
+  const d={};F.forEach((k,i)=>d[k]=vals[i]);
+  if(d.name==null&&!ac)throw new Error("GONE");
+  VW.d=d;VW.ver=d.ver;
+  VW.acts=Object.entries(ac||{}).map(([id,a])=>({id,name:a.name||"",ord:a.ord||0,p:SK.map(k=>Object.entries((a.ph&&a.ph[k])||{}).filter(([_,v])=>v).map(([pid,v])=>({id:pid,d:v.d,t:v.t||0,w:v.w||600,h:v.h||600,r:v.r||0,ar:AREAS.includes(v.ar)?v.ar:null,url:urlMem.get(pid)||null})))})).sort((x,y)=>x.ord-y.ord);
+  VW.acts.forEach(a=>a.p.forEach(l=>l.sort((x,y)=>x.t-y.t)));
+  VW.at=Date.now();VW.off=false;vwRender();
+}
+function vwPoll(){
+  if(!VW)return;clearTimeout(VW.tm);
+  VW.tm=setTimeout(async()=>{await vwTick();vwPoll()},30000);
+}
+async function vwTick(force){
+  if(!VW||!VW.sid||(document.hidden&&!force))return;
+  try{
+    const v=await vwGet("schools/"+VW.sid+"/ver");
+    if(force||v!==VW.ver)await vwLoad();else{VW.at=Date.now();VW.off=false;vwStamp()}
+  }catch(e){
+    if(!VW)return;
+    if(e.message==="OFFLINE"){VW.off=true;vwStamp();return}
+    const m=vwMsg(e);vwClose();
+    vwShell("School progress",el("div",{className:"card"},el("p",{textContent:m})),false);
+  }
+}
+document.addEventListener("visibilitychange",()=>{if(VW&&!document.hidden)vwTick()});
+function vwStamp(){
+  const s=$("#vwst");if(!s||!VW)return;
+  const t=new Date(VW.at).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+  s.innerHTML=VW.off?"○ Offline · "+t:"<i></i>Live · "+t;s.style.color=VW.off?"var(--mut)":"";
+}
+function vwDates(d){
+  const one=v=>{const x=new Date(v+"T00:00"),n=x.getDate();return n+ORD(n)+" "+x.toLocaleDateString("en-GB",{month:"short"})+(d.yr?" "+x.getFullYear():"")};
+  const a=d.d1,b=d.d2;return !a&&!b?"":(a?one(a):"")+(a&&b?" To ":"")+(b?one(b):"");
+}
+function vwImg(t,ph){
+  const put=u=>{t.classList.remove("ld","bad");t.querySelectorAll("img").forEach(i=>i.remove());const im=new Image();im.alt="";if(ph.r)im.style.transform="rotate("+ph.r+"deg)";im.src=u;t.append(im)};
+  if(ph.url)return put(ph.url);
+  t.classList.remove("bad");t.classList.add("ld");
+  const go=()=>lim(()=>ensureUrl(ph)).then(put).catch(()=>{t.classList.remove("ld");t.classList.add("bad")});
+  if(VW&&VW.io){t._lz=go;VW.io.observe(t)}else go();
+}
+function vwTile(ph,label,arr,a,s){
+  const t=el("div",{className:"vwt"+(ph?" has":"")},el("span",{className:"al",textContent:label}));
+  if(!ph){t.append(el("span",{textContent:"—"}));return t}
+  vwImg(t,ph);
+  t.onclick=()=>{if(t.classList.contains("bad")){vwImg(t,ph);return}vwOpen(arr,arr.indexOf(ph),x=>nameOf(a)+" — "+STAGES[s]+" "+label)};
+  return t;
+}
+function vwRender(){
+  const root=$("#vwv"),keep=root.scrollTop,d=VW.d;
+  if(VW.io)VW.io.disconnect();
+  VW.io=("IntersectionObserver" in window)?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){VW.io.unobserve(e.target);if(e.target._lz)e.target._lz()}}),{root,rootMargin:"300px"}):null;
+  root.className="on";root.innerHTML="";
+  const top=el("div",{className:"vwtop"},el("b",{textContent:"School progress"}),el("span",{className:"vwlive",id:"vwst"}));
+  const rf=el("button",{className:"ghost",type:"button",textContent:"↻"});rf.setAttribute("aria-label","Refresh");rf.onclick=async()=>{rf.disabled=true;try{await vwTick(true);toast("Updated ✓")}finally{rf.disabled=false}};top.append(rf);
+  if(!VW.link){const x=el("button",{className:"ghost",type:"button",textContent:"✕"});x.setAttribute("aria-label","Close");x.onclick=vwClose;top.append(x)}
+  const body=el("div",{className:"vwbody"});root.append(top,body);
+  let done=0;const per=VW.acts.map(a=>{const n=a.p.reduce((t,l)=>t+slots(l).slice(0,3).filter(Boolean).length,0);done+=n;return n});
+  const total=VW.acts.length*9,full=per.filter(n=>n===9).length,pct=total?Math.round(done*100/total):0;
+  const head=el("div",{className:"card vwhead"});
+  if(d.ttl)head.append(el("div",{className:"ttl",textContent:String(d.ttl).toUpperCase()}));
+  head.append(el("h1",{textContent:d.name||"School"}));
+  const meta=el("div",{className:"vwmeta"});
+  const mt=(k,v)=>{if(v)meta.append(el("span",{},el("b",{textContent:k}),v))};
+  mt("FC:",(d.fc||"").trim());mt("Date:",vwDates(d));mt("Region:",(d.reg||"").trim());mt("",(d.sub||"").trim());
+  head.append(meta);
+  const bar=el("div",{className:"vwbar"},el("i",{style:"width:"+pct+"%"}));
+  head.append(bar,el("div",{className:"vwsum"},el("span",{textContent:"Photos "+done+" / "+total+" ("+pct+"%)"}),el("span",{textContent:"Activities complete "+full+" / "+VW.acts.length})));
+  body.append(head);
+  if(!VW.acts.length)body.append(el("p",{className:"note",textContent:"Is school me abhi koi activity nahi hai."}));
+  VW.acts.forEach((a,ai)=>{
+    const row=el("div",{className:"vwrow"}),n=per[ai];
+    STAGES.forEach((_,s)=>{
+      const sl=slots(a.p[s]),all=sl.filter(Boolean),z=el("div",{className:"vwz"+(all.length?" full":"")});z.dataset.s=s;
+      z.append(el("div",{className:"tag"},el("span",{textContent:STAGES[s]}),el("span",{textContent:Math.min(all.length,3)+"/3"})));
+      const box=el("div",{className:"sl"});
+      AREAS.forEach((ar,i)=>box.append(vwTile(sl[i]||null,ar,all,a,s)));
+      sl.slice(3).forEach((ph,k)=>{if(ph)box.append(vwTile(ph,String(k+4),all,a,s))});
+      z.append(box);row.append(z);
+    });
+    body.append(el("section",{className:"card vwact"},el("h2",{},el("span",{textContent:nameOf(a)}),el("em",{className:n===9?"ok":"",textContent:n+"/9"})),row));
+  });
+  body.append(el("div",{className:"vwft",textContent:"Sirf dekhne ke liye · apne aap update hota rahta hai"}));
+  root.scrollTop=keep;vwStamp();
+}
+function vwOpen(arr,i,title){if(!arr.length||i<0)return;VL={arr,i,title};$("#vwlb").classList.add("on");vwLbShow()}
+async function vwLbShow(){
+  if(!VL)return;const ph=VL.arr[VL.i],im=$("#vwli");
+  $("#vwlc").textContent=VL.title()+"  ("+(VL.i+1)+"/"+VL.arr.length+")";
+  im.style.opacity=.35;
+  try{await ensureUrl(ph);const u=await rotUrl(ph);if(!VL||VL.arr[VL.i]!==ph)return;im.src=u;im.style.opacity=1}
+  catch(e){if(VL&&VL.arr[VL.i]===ph){im.removeAttribute("src");toast("Photo load nahi hui")}}
+}
+const vwLbStep=d=>{if(!VL)return;VL.i=(VL.i+d+VL.arr.length)%VL.arr.length;vwLbShow()};
+$("#vwlx").onclick=()=>{$("#vwlb").classList.remove("on");VL=null};
+$("#vwlp").onclick=()=>vwLbStep(-1);$("#vwln").onclick=()=>vwLbStep(1);
+document.addEventListener("keydown",e=>{if(!VL)return;if(e.key==="Escape")$("#vwlx").click();else if(e.key==="ArrowLeft")vwLbStep(-1);else if(e.key==="ArrowRight")vwLbStep(1)});
+$("#vwb").onclick=()=>startViewer($("#vwc").value,false);
+
 (async function boot(){
   try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
   window.dbInitP=dbInit().then(()=>{stCheck();iosHint();setTimeout(phMigrateAll,4000);setTimeout(gcPhotos,20000)});
   LS.del("sess");
+  const mv=location.hash.match(/^#vw=(.+)$/);
+  if(mv){try{const j=JSON.parse(atob(mv[1]));if(!j.f||!j.a||!j.s||!j.k||!j.c)throw 0;
+    CFG={fb:j.f,ak:j.a,sc:j.s,key:j.k,...(j.i?{idt:j.i}:{}),...(j.t?{tok:j.t}:{})};
+    startViewer(j.c,true);return}catch(e){setTimeout(()=>toast("Ye link sahi nahi hai. Poora link dobara kholo."),400)}}
   const mh=location.hash.match(/^#(join|cfg)=(.+)$/);
   if(mh){try{
     const j=JSON.parse(atob(mh[2]));CFG={...CFG,fb:j.f,ak:j.a||CFG.ak,sc:j.s,key:j.k,...(j.i?{idt:j.i}:{}),...(j.t?{tok:j.t}:{})};LS.set("cfg",CFG);
