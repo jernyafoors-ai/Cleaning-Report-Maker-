@@ -183,7 +183,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 .tile .x,.tile .sw{position:absolute;min-width:24px;height:24px;padding:0 5px;border-radius:12px;border:0;background:rgba(0,0,0,.65);color:#fff;font-size:14px;line-height:1;cursor:pointer;z-index:1}
 .tile .x{top:3px;right:3px}.tile .sw{right:3px;bottom:3px}
 .tile .x[data-arm]{background:var(--bad)}
-.tile .cd{position:absolute;left:4px;bottom:4px;font-size:10px;line-height:14px;background:rgba(0,0,0,.55);color:#9be29b;border-radius:8px;padding:0 4px;z-index:1}
+.tile .cd{position:absolute;left:4px;bottom:4px;width:20px;height:20px;border-radius:50%;background:#1fa463;color:#fff;font-size:13px;font-weight:800;line-height:20px;text-align:center;z-index:2;box-shadow:0 0 0 2px rgba(255,255,255,.85)}
+.tile .sp{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;border:4px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:dcspin .85s linear infinite;z-index:3;box-shadow:0 0 0 2px rgba(0,0,0,.3);background:rgba(0,0,0,.25)}
+@keyframes dcspin{to{transform:rotate(360deg)}}
+.tile.up img{opacity:.55}.tile.pr{background:var(--line);cursor:progress}
 .tile .pend{position:absolute;left:4px;bottom:4px;font-size:13px;background:rgba(0,0,0,.6);border-radius:8px;padding:0 4px}
 .sb{display:flex;gap:3px}
 .sb button{flex:1;min-width:0;border:1px solid var(--acc);background:transparent;color:var(--acc);border-radius:6px;padding:4px 0;font-size:13px;cursor:pointer}
@@ -430,13 +433,17 @@ function genCode(){const c="ABCDEFGHJKMNPQRSTUVWXYZ23456789",a=crypto.getRandomV
 /* ================= reused report engine ================= */
 function bytes(url){const b=atob(url.split(",")[1]),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
 async function shrink(file,max=900,png=false){
-  let src=null;
+  let src=null,ou=null;
   try{src=await createImageBitmap(file,{imageOrientation:"from-image"})}catch(e){}
-  if(!src)src=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=URL.createObjectURL(file)});
+  if(!src)src=await new Promise((res,rej)=>{const i=new Image();ou=URL.createObjectURL(file);i.onload=()=>res(i);i.onerror=rej;i.src=ou});
   const w0=src.width||src.naturalWidth,h0=src.height||src.naturalHeight,k=Math.min(1,max/Math.max(w0,h0));
   const c=document.createElement("canvas");c.width=Math.round(w0*k);c.height=Math.round(h0*k);
   c.getContext("2d").drawImage(src,0,0,c.width,c.height);
-  return {url:png?c.toDataURL("image/png"):c.toDataURL("image/jpeg",.78),w:c.width,h:c.height,type:png?"png":"jpg",fmt:png?"PNG":"JPEG"};
+  const out={url:png?c.toDataURL("image/png"):c.toDataURL("image/jpeg",.78),w:c.width,h:c.height,type:png?"png":"jpg",fmt:png?"PNG":"JPEG"};
+  try{if(src.close)src.close()}catch(e){}
+  if(ou)URL.revokeObjectURL(ou);
+  c.width=c.height=0;                       /* iPhone Safari keeps canvas memory until it is shrunk */
+  return out;
 }
 
 const T=tw=>tw*0.0176389;
@@ -746,7 +753,7 @@ async function gcPhotos(){
 }
 let stWarned=false;
 async function stCheck(){try{const e=await navigator.storage.estimate();if(e.quota&&e.usage/e.quota>.85&&!stWarned){stWarned=true;toast(STORAGE_MSG,9000)}}catch(x){}}
-function dropPendingUi(it){try{if(S&&S.id===it.sid){const a=acts.find(x=>x.id===it.aid);if(a)a.p.forEach((l,s)=>{const i=l.findIndex(x=>x.id===it.pid);if(i>=0){l.splice(i,1);paintZone(a,s)}})}}catch(e){}}
+function dropPendingUi(it){LOC.delete(it.pid);try{if(S&&S.id===it.sid){const a=acts.find(x=>x.id===it.aid);if(a)a.p.forEach((l,s)=>{const i=l.findIndex(x=>x.id===it.pid);if(i>=0){l.splice(i,1);paintZone(a,s)}})}}catch(e){}}
 function phLost(it){try{syncNote("Ek pending photo ka data device se hat gaya tha, wo upload nahi ho saki. Dobara khichkar daalo.",9000)}catch(e){}dropPendingUi(it)}
 async function clearPhotoCache(){
   const qs=new Set((await lall("queue")).map(x=>x.pid));
@@ -891,20 +898,20 @@ async function pumpRun(){
           qi={...q2,d:r.id};await lput("queue",it.pid,qi);did=r.id;
         }
         let ar=AREAS.includes(qi.ar)?qi.ar:null;
-        if(ar){
-          const cur=(await dbGetR(`schools/${it.sid}/acts/${it.aid}/ph/${it.st}`))||{};
-          const list=Object.entries(cur).filter(([id,v])=>v&&id!==it.pid).map(([id,v])=>({id,t:v.t||0,ar:v.ar}));
-          if(slots(list)[AREAS.indexOf(ar)]){ar=null;syncNote("Is slot ki photo dusre device se pehle aa gayi thi. Aapki photo bina area ke save hui hai, admin se sahi jagah lagwao.",12000)}
-        }
+        const cur=(await dbGetR(`schools/${it.sid}/acts/${it.aid}/ph/${it.st}`))||{};
+        const list=Object.entries(cur).filter(([id,v])=>v&&id!==it.pid).map(([id,v])=>({id,t:v.t||0,ar:v.ar}));
+        if(list.length>=3){await ldel("queue",it.pid);trashLater(did);dropPendingUi(it);syncNote("Is box me pehle se 3 photos hain, isliye aapki extra photo upload nahi hui.",9000);continue}
+        if(ar&&slots(list)[AREAS.indexOf(ar)]){ar=null;syncNote("Is slot ki photo dusre device se pehle aa gayi thi. Aapki photo bina area ke save hui hai, admin se sahi jagah lagwao.",12000)}
         await dbPutR(`schools/${it.sid}/acts/${it.aid}/ph/${it.st}/${it.pid}`,{d:did,t:it.t,w:it.w,h:it.h,r:qi.r||0,...(ar?{ar}:{})});
         await ldel("queue",it.pid);lastErr="";phSetD(it.pid,did);
-        if(S&&S.id===it.sid){const a=acts.find(x=>x.id===it.aid),ph=a&&a.p.flat().find(x=>x.id===it.pid);if(ph){ph.pending=false;ph.d=did;if(!ar)ph.ar=null;const s=a.p.findIndex(l=>l.includes(ph));paintZone(a,s)}}
+        {const e=LOC.get(it.pid);if(e)e.upAt=Date.now();if(S&&S.id===it.sid){const a=acts.find(x=>x.id===it.aid),ph=(e&&e.ph)||(a&&a.p.flat().find(x=>x.id===it.pid));if(ph){ph.pending=false;ph.proc=false;ph.d=did;if(!ar)ph.ar=null;if(a){const s=a.p.findIndex(l=>l.includes(ph));if(s>=0)paintZone(a,s)}}}}
         touchIndex(it.sid);
       }catch(e){err=true;lastErr=e.message||String(e);break}
     }
   }finally{pumping=false;updBadge()}
 }
-async function addFiles(a,s,files,area){
+async function addFiles(a0,s,files,area){
+  const a=curAct(a0);
   let imgs=files.filter(f=>f.type.startsWith("image/"));
   if(!imgs.length)return toast("Sirf photo (JPG / PNG) add ho sakti hai.");
   const room=MAXP-a.p[s].length;
@@ -924,16 +931,24 @@ async function addFiles(a,s,files,area){
     if(imgs.length>fr.length){toast("Ek box me sirf 3 photos aati hain. Baaki chhod di.");imgs=imgs.slice(0,fr.length)}
     plan=fr.slice(0,imgs.length);
   }
-  for(let n=0;n<imgs.length;n++){
-    const f=imgs[n],ar=plan[n];
+  /* 1) reserve the slot(s) NOW, before anything slow happens: the tile shows a spinner and nobody can put a second photo there */
+  const t0=Date.now();
+  const items=imgs.map((f,n)=>{const pid="p"+uid(),ph={id:pid,d:null,t:t0+n,w:0,h:0,r:0,ar:plan[n],url:null,pending:true,proc:true};a.p[s].push(ph);LOC.set(pid,{sid:S.id,aid:a.id,st:SK[s],ph,upAt:0});return {f,pid,ph,ar:plan[n]}});
+  paintZone(a,s);
+  /* 2) shrink one photo at a time (a phone runs out of memory if several big photos are processed together), save, queue */
+  for(const it of items){
     try{
-      const g=await shrink(f),pid="p"+uid(),t=Date.now();
-      await phPut(pid,g.url,{w:g.w,h:g.h,d:null},true);urlMem.set(pid,g.url);
-      if(slots(a.p[s])[AREAS.indexOf(ar)]){await ldel("photos",pid);urlMem.delete(pid);toast("Is slot me photo pehle se hai.");continue}
-      a.p[s].push({id:pid,d:null,t,w:g.w,h:g.h,url:g.url,pending:true,ar});
-      await lput("queue",pid,{pid,sid:S.id,aid:a.id,st:SK[s],w:g.w,h:g.h,t,sname:S.name,ar});
-      paintZone(a,s);updBadge();pump();stCheck();
-    }catch(e){if(e&&(e.name==="QuotaExceededError"||e.code===22))toast(STORAGE_MSG,9000);else if(e&&e.name==="BlockedError")toast("App ki dusri window band karo, tabhi update poora hoga.",9000);else toast("Ye photo khul nahi payi: "+f.name)}
+      const g=await (shrinkQ=shrinkQ.catch(()=>{}).then(()=>shrink(it.f)));
+      await phPut(it.pid,g.url,{w:g.w,h:g.h,d:null},true);urlMem.set(it.pid,g.url);
+      Object.assign(it.ph,{w:g.w,h:g.h,url:g.url,proc:false});
+      await lput("queue",it.pid,{pid:it.pid,sid:S.id,aid:a.id,st:SK[s],w:g.w,h:g.h,t:it.ph.t,sname:S.name,ar:it.ar});
+      paintAct(a.id,s);updBadge();pump();stCheck();
+    }catch(e){
+      LOC.delete(it.pid);urlMem.delete(it.pid);
+      const A=curAct(a),i=A.p[s].indexOf(it.ph);if(i>=0)A.p[s].splice(i,1);
+      paintAct(a.id,s);try{await ldel("photos",it.pid)}catch(x){}
+      if(e&&(e.name==="QuotaExceededError"||e.code===22))toast(STORAGE_MSG,9000);else if(e&&e.name==="BlockedError")toast("App ki dusri window band karo, tabhi update poora hoga.",9000);else toast("Ye photo khul nahi payi: "+it.f.name)
+    }
   }
 }
 async function trashLater(id){
@@ -950,8 +965,8 @@ async function pumpTrash(){
     await lput("kv","trash",rest);
   }catch(e){}finally{trashing=false}
 }
-async function delPhoto(a,s,ph){
-  const keep=a.p[s];a.p[s]=keep.filter(x=>x!==ph);paintZone(a,s);
+async function delPhoto(a0,s,ph){
+  const a=curAct(a0);LOC.delete(ph.id);const keep=a.p[s];a.p[s]=keep.filter(x=>x!==ph);paintZone(a,s);
   try{
     if(ph.pending)await ldel("queue",ph.id);
     else{await dbDelR(`schools/${S.id}/acts/${a.id}/ph/${SK[s]}/${ph.id}`);trashLater(ph.d);touchIndex(S.id)}
@@ -964,9 +979,13 @@ async function delPhoto(a,s,ph){
 
 /* ================= photo boxes ================= */
 let pickCtx=null;
-function mkPicker(cam){const i=document.createElement("input");i.type="file";i.accept="image/*";if(cam)i.setAttribute("capture","environment");i.onchange=()=>{const c=pickCtx||(active?{a:active.a,s:active.s,area:null}:null);pickCtx=null;if(c)addFiles(c.a,c.s,[...i.files],c.area);i.value=""};return i}
+function mkPicker(cam){const i=document.createElement("input");i.type="file";i.accept="image/*";if(cam)i.setAttribute("capture","environment");i.onchange=()=>{const c=pickCtx||(active?{a:active.a,s:active.s,area:null}:null);pickCtx=null;if(c)addFiles(c.a,c.s,[...i.files],c.area);i.value=""};i.style.cssText="position:fixed;left:-9999px;top:0;width:1px;height:1px;opacity:0";(document.body||document.documentElement).append(i);return i}
 const camPicker=mkPicker(true),galPicker=mkPicker(false);
 const nameOf=a=>(a.name||"").trim()||"Activity";
+const LOC=new Map();   /* photos made on THIS phone that the server list may not show yet: saving / waiting / just uploaded */
+const curAct=a=>(typeof acts!=="undefined"&&acts.find(x=>x.id===a.id))||a;
+const paintAct=(aid,s)=>{const A=acts.find(x=>x.id===aid);if(A)paintZone(A,s)};
+let shrinkQ=Promise.resolve();
 const lazyIO=("IntersectionObserver" in window)?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){lazyIO.unobserve(e.target);const f=e.target._lz;e.target._lz=null;if(f)f()}}),{rootMargin:"500px"}):null;
 function lazyShow(t,f){if(!lazyIO){f();return}t._lz=f;lazyIO.observe(t)}
 function startPick(a,s,area,kind){pickCtx={a,s,area};guide(s,kind,()=>(kind==="gal"?galPicker:camPicker).click())}
@@ -1040,26 +1059,35 @@ function mkZone(a,s){
   (a.z=a.z||[])[s]=z;paintZone(a,s);return z;
 }
 function paintZone(a,s){
+  a=curAct(a);
   const z=a.z&&a.z[s];if(!z)return;
-  const box=z.querySelector(".slots"),ex=z.querySelector(".thumbs");if(lazyIO)z.querySelectorAll(".tile").forEach(t=>{t._lz=null;lazyIO.unobserve(t)});box.innerHTML="";ex.innerHTML="";
-  const sl=slots(a.p[s]),adm=ROLE==="admin";
-  const thumb=(ph,t,alt)=>{
-    const im=new Image();if(ph.r)im.style.transform="rotate("+ph.r+"deg)";im.alt=alt;
-    if(ph.url)im.src=ph.url;else{t.classList.add("ld");lazyShow(t,()=>lim(()=>ensureUrl(ph)).then(()=>paintZone(a,s)).catch(()=>{t.classList.add("bad");t.title="Photo load nahi hui"}))}
-    const x=el("button",{type:"button",textContent:"×",className:"x"});x.setAttribute("aria-label","Delete photo");arm(x,()=>delPhoto(a,s,ph),"Del?");
-    t.append(im,x);if(ph.pending)t.append(el("span",{className:"pend",textContent:"⏳"}));else if(ph.url)t.append(el("span",{className:"cd",textContent:"✓",title:tr("Cached photo available")}));
+  const box=z.querySelector(".slots"),ex=z.querySelector(".thumbs");
+  const sl=slots(a.p[s]),adm=ROLE==="admin",old=[...box.children],kept=[];
+  if(lazyIO)ex.querySelectorAll(".tile").forEach(t=>{t._lz=null;lazyIO.unobserve(t)});ex.innerHTML="";
+  const thumb=(ph,t,alt,full)=>{
+    const busy=!!ph.proc||(!!ph.pending),loading=!ph.url&&!ph.proc;
+    if(ph.url){const im=new Image();if(ph.r)im.style.transform="rotate("+ph.r+"deg)";im.alt=alt;im.src=ph.url;t.append(im)}
+    else if(loading){t.classList.add("ld");lazyShow(t,()=>lim(()=>ensureUrl(ph)).then(()=>paintZone(a,s)).catch(()=>{t.classList.add("bad");t.title="Photo load nahi hui"}))}
+    if(ph.proc)t.classList.add("pr");
+    if(busy||loading)t.classList.add("up");
+    if(!ph.proc){const x=el("button",{type:"button",textContent:"×",className:"x"});x.setAttribute("aria-label","Delete photo");arm(x,()=>delPhoto(a,s,ph),"Del?");t.append(x)}
+    if(busy||loading)t.append(el("span",{className:"sp"}));
+    else if(ph.url)t.append(el("span",{className:"cd",textContent:"✓",title:tr("Cached photo available")}));
   };
   AREAS.forEach((ar,i)=>{
     const ph=sl[i],locked=!ph&&s>0&&!beforeHas(a,i);
-    const w=el("div",{className:"slot"}),t=el("div",{className:"tile"});t.dataset.ar=ar;
+    const sig=[ph?ph.id:"",ph?(ph.proc?"P":ph.pending?"Q":"U"):"-",ph&&ph.url?1:0,ph?ph.r||0:0,locked?1:0,(SW&&ph&&SW.ph===ph)?1:0,adm?1:0].join("|");
+    if(old[i]&&old[i]._sig===sig){kept.push(old[i]);return}
+    if(old[i]&&lazyIO){const ot=old[i].querySelector(".tile");if(ot){ot._lz=null;lazyIO.unobserve(ot)}}
+    const w=el("div",{className:"slot"}),t=el("div",{className:"tile"});t.dataset.ar=ar;w._sig=sig;
     t.append(el("span",{className:"al",textContent:ar}));
     const cam=el("button",{type:"button",textContent:"📷"}),gal=el("button",{type:"button",textContent:"🖼"});
     cam.setAttribute("aria-label",tr("Camera"));gal.setAttribute("aria-label",tr("Gallery"));
     if(ph){
       t.classList.add("has");thumb(ph,t,STAGES[s]+" "+ar);
       if(SW&&SW.a===a&&SW.s===s&&SW.ph===ph)t.classList.add("sel");
-      t.onclick=e=>{e.stopPropagation();if(SW)swapTap(a,s,i,t);else lbOpen(a,s,a.p[s].indexOf(ph))};
-      if(adm){const sw=el("button",{type:"button",textContent:"⇄",className:"sw",title:tr("Jagah badlo")});sw.setAttribute("aria-label",tr("Jagah badlo"));sw.onclick=e=>{e.stopPropagation();swapTap(a,s,i,t)};t.append(sw)}
+      t.onclick=e=>{e.stopPropagation();if(ph.proc)return;if(SW)swapTap(a,s,i,t);else lbOpen(a,s,a.p[s].indexOf(ph))};
+      if(adm&&!ph.proc){const sw=el("button",{type:"button",textContent:"⇄",className:"sw",title:tr("Jagah badlo")});sw.setAttribute("aria-label",tr("Jagah badlo"));sw.onclick=e=>{e.stopPropagation();swapTap(a,s,i,t)};t.append(sw)}
       cam.disabled=gal.disabled=true;
     }else if(locked){
       t.classList.add("lk");t.append(el("span",{textContent:"🔒"}),el("span",{textContent:"Pehle Before "+ar+" lo"}));
@@ -1070,8 +1098,9 @@ function paintZone(a,s){
       t.onclick=e=>{e.stopPropagation();if(SW)swapTap(a,s,i,t);else openPick(a,s,ar,"cam")};
       cam.onclick=e=>{e.stopPropagation();openPick(a,s,ar,"cam")};gal.onclick=e=>{e.stopPropagation();openPick(a,s,ar,"gal")};
     }
-    w.append(t,el("div",{className:"sb"},cam,gal));box.append(w);
+    w.append(t,el("div",{className:"sb"},cam,gal));kept.push(w);
   });
+  box.textContent="";kept.forEach(w=>box.append(w));
   sl.slice(3).forEach((ph,n)=>{if(!ph)return;const d=el("div",{className:"tile has"});d.style.cursor="zoom-in";thumb(ph,d,STAGES[s]+" "+(n+4));d.onclick=()=>lbOpen(a,s,a.p[s].indexOf(ph));ex.append(d)});
   z.querySelector(".ct").textContent=a.p[s].length+"/"+MAXP;
   z.classList.toggle("full",a.p[s].length>0);z.classList.toggle("max",a.p[s].length>=MAXP);
@@ -1161,6 +1190,14 @@ async function applyActs(d){
   acts=Object.entries(d.acts||{}).map(([id,a])=>({id,name:a.name||"",nb:a.name||"",ord:a.ord||0,
     p:SK.map(k=>Object.entries((a.ph&&a.ph[k])||{}).filter(([_,v])=>v).map(([pid,v])=>({id:pid,d:v.d,t:v.t||0,w:v.w||600,h:v.h||600,r:v.r||0,ar:AREAS.includes(v.ar)?v.ar:null,url:urlMem.get(pid)||null})))})).sort((x,y)=>x.ord-y.ord);
   q.forEach(it=>{const a=acts.find(x=>x.id===it.aid),s=SK.indexOf(it.st);if(a&&s>=0&&!a.p[s].some(x=>x.id===it.pid))a.p[s].push({id:it.pid,d:null,t:it.t,w:it.w,h:it.h,r:it.r||0,ar:AREAS.includes(it.ar)?it.ar:null,url:urlMem.get(it.pid)||null,pending:true})});
+  LOC.forEach((e,pid)=>{
+    if(e.upAt&&Date.now()-e.upAt>120000){LOC.delete(pid);return}
+    if(e.sid!==S.id)return;
+    const a=acts.find(x=>x.id===e.aid),s=SK.indexOf(e.st);if(!a||s<0)return;
+    const i=a.p[s].findIndex(x=>x.id===pid);
+    if(i>=0){if(e.upAt)LOC.delete(pid);else a.p[s][i]=e.ph;return}
+    a.p[s].push(e.ph);
+  });
   if(OPM.size)acts.forEach(a=>a.p.forEach(l=>{for(let i=l.length-1;i>=0;i--){const o=OPM.get(l[i].id);if(!o||o.sid!==S.id||o.aid!==a.id)continue;if(o.type==="del")l.splice(i,1);else if(o.type==="rot")l[i].r=o.r}}));
   acts.forEach(a=>a.p.forEach(l=>l.sort((x,y)=>x.t-y.t)));
 }
@@ -2098,6 +2135,7 @@ Object.assign(I18N,{"Ye jaankari dusre admin ne badal di thi. Unki value dikh ra
 Object.assign(I18N,{"Is device se meri cached report hatao": ["Remove my cached reports from this device", "إزالة تقاريري المخزنة من هذا الجهاز", "इस डिवाइस से मेरी कैश्ड रिपोर्ट हटाओ", "यो डिभाइसबाट मेरो क्यास रिपोर्ट हटाउनुहोस्", "এই ডিভাইস থেকে আমার ক্যাশ করা রিপোর্ট মুছুন", "இந்த சாதனத்திலிருந்து எனது சேமிக்கப்பட்ட அறிக்கைகளை அகற்று"], "Pehle pending upload aur changes poore hone do, tabhi data hataya ja sakta hai.": ["Let pending uploads and changes finish first; only then can data be removed.", "دع عمليات الرفع والتغييرات المعلّقة تكتمل أولاً، ثم يمكن حذف البيانات.", "पहले पेंडिंग अपलोड और बदलाव पूरे होने दो, तभी डेटा हटाया जा सकता है।", "पहिले पेन्डिङ अपलोड र परिवर्तन पूरा हुन दिनुहोस्, तब मात्र डेटा हटाउन सकिन्छ।", "আগে পেন্ডিং আপলোড ও পরিবর্তন শেষ হতে দিন, তারপরই ডেটা মুছা যাবে।", "நிலுவையில் உள்ள பதிவேற்றங்களும் மாற்றங்களும் முடியட்டும்; அதன் பிறகே தரவை அகற்ற முடியும்."], "Is device ka saara cached data hata diya.": ["All cached data on this device has been removed.", "تمت إزالة جميع البيانات المخزنة على هذا الجهاز.", "इस डिवाइस का सारा कैश्ड डेटा हटा दिया गया।", "यो डिभाइसको सबै क्यास डेटा हटाइयो।", "এই ডিভাইসের সব ক্যাশ ডেটা মুছে ফেলা হয়েছে।", "இந்த சாதனத்தின் அனைத்து சேமிக்கப்பட்ட தரவும் அகற்றப்பட்டது."], "iPhone: Safari me Share → Add to Home Screen karo, taaki phone aapka saved data na hataye.": ["iPhone: in Safari tap Share → Add to Home Screen, so the phone does not remove your saved data.", "آيفون: في Safari اضغط مشاركة ← إضافة إلى الشاشة الرئيسية حتى لا يحذف الهاتف بياناتك المحفوظة.", "iPhone: Safari में Share → Add to Home Screen करो, ताकि फ़ोन आपका सेव किया डेटा न हटाए।", "iPhone: Safari मा Share → Add to Home Screen गर्नुहोस्, ताकि फोनले तपाईंको सेभ गरिएको डेटा नहटाओस्।", "iPhone: Safari-তে Share → Add to Home Screen করুন, যাতে ফোন আপনার সেভ করা ডেটা মুছে না ফেলে।", "iPhone: Safari-ல் Share → Add to Home Screen செய்யவும், அப்போது போன் உங்கள் சேமித்த தரவை அகற்றாது."]});
 Object.assign(I18N,{"Owner badlo (Developer)": ["Change owner (Developer)", "تغيير المالك (المطوّر)", "ओनर बदलो (डेवलपर)", "मालिक बदल्नुहोस् (डेभलपर)", "মালিক বদলান (ডেভেলপার)", "உரிமையாளரை மாற்று (டெவலப்பர்)"], "Naya owner chuno": ["Choose new owner", "اختر المالك الجديد", "नया ओनर चुनो", "नयाँ मालिक छान्नुहोस्", "নতুন মালিক বেছে নিন", "புதிய உரிமையாளரைத் தேர்ந்தெடுக்கவும்"], "Owner badal diya ✓": ["Owner changed ✓", "تم تغيير المالك ✓", "ओनर बदल दिया ✓", "मालिक बदलियो ✓", "মালিক বদলানো হয়েছে ✓", "உரிமையாளர் மாற்றப்பட்டார் ✓"], "Koi owner nahi": ["No owner", "لا يوجد مالك", "कोई ओनर नहीं", "कुनै मालिक छैन", "কোনো মালিক নেই", "உரிமையாளர் இல்லை"], "Developer: is school ko kisi bhi admin ko de sakte ho. Naya owner hi iske changes bina permission ke kar payega.": ["Developer: you can hand this school to any admin. Only the new owner can then change it without asking permission.", "المطوّر: يمكنك تسليم هذه المدرسة لأي مشرف. المالك الجديد فقط يمكنه تغييرها دون طلب إذن.", "डेवलपर: इस स्कूल को किसी भी एडमिन को दे सकते हो। इसके बाद सिर्फ नया ओनर ही बिना परमिशन इसमें बदलाव कर पाएगा।", "डेभलपर: यो स्कुल जुनसुकै एडमिनलाई दिन सक्नुहुन्छ। त्यसपछि नयाँ मालिकले मात्र अनुमति बिना परिवर्तन गर्न सक्छ।", "ডেভেলপার: এই স্কুল যেকোনো অ্যাডমিনকে দিতে পারেন। এরপর শুধু নতুন মালিকই অনুমতি ছাড়া পরিবর্তন করতে পারবেন।", "டெவலப்பர்: இந்தப் பள்ளியை எந்த நிர்வாகிக்கும் கொடுக்கலாம். அதன் பிறகு புதிய உரிமையாளர் மட்டுமே அனுமதி இல்லாமல் மாற்ற முடியும்."]});
 Object.assign(I18N,{"⚠ purani tab band karo": ["⚠ close old tabs", "⚠ أغلق التبويبات القديمة", "⚠ पुराने टैब बंद करो", "⚠ पुराना ट्याब बन्द गर्नुहोस्", "⚠ পুরনো ট্যাব বন্ধ করুন", "⚠ பழைய டேப்களை மூடவும்"]});
+Object.assign(I18N,{"Is box me pehle se 3 photos hain, isliye aapki extra photo upload nahi hui.": ["This box already has 3 photos, so your extra photo was not uploaded.", "هذا المربع يحتوي بالفعل على 3 صور، لذلك لم تُرفع صورتك الإضافية.", "इस बॉक्स में पहले से 3 फ़ोटो हैं, इसलिए आपकी एक्स्ट्रा फ़ोटो अपलोड नहीं हुई।", "यो बक्समा पहिले नै 3 फोटो छन्, त्यसैले तपाईंको थप फोटो अपलोड भएन।", "এই বক্সে আগে থেকেই 3টি ছবি আছে, তাই আপনার অতিরিক্ত ছবি আপলোড হয়নি।", "இந்தப் பெட்டியில் ஏற்கனவே 3 புகைப்படங்கள் உள்ளன, அதனால் உங்கள் கூடுதல் புகைப்படம் பதிவேற்றப்படவில்லை."]});
 function tr(s){
   if(LANG==="hg")return s;
   const m=s.match(/^(\s*)([\s\S]*?)(\s*)$/),t=m[2];if(!t)return s;
