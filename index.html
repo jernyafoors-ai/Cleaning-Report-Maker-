@@ -299,7 +299,10 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
-const _fe=window.fetch.bind(window);window.fetch=(...a)=>{busy(1);return _fe(...a).finally(()=>busy(-1))};
+const _fe=window.fetch.bind(window);let _quiet=0;
+/* photo capture/upload/download happen in the background: never cover the screen with the Loading popup for them */
+const _qu=u=>{try{u=String(u&&u.url||u);return (typeof CFG!=="undefined"&&CFG&&CFG.sc&&u.indexOf(CFG.sc)===0)||/\/(ph|av)\//.test(u)}catch(e){return false}};
+window.fetch=(...a)=>{if(_quiet>0||_qu(a[0]))return _fe(...a);busy(1);return _fe(...a).finally(()=>busy(-1))};
 
 /* ================= basics ================= */
 const STAGES=["Before","During","After"],SK=["b","d","a"],MAXP=3;
@@ -2172,6 +2175,10 @@ function busy(d){
   if(_bsy.n>0&&!_bsy.t&&!o.classList.contains("on"))_bsy.t=setTimeout(()=>{_bsy.t=null;if(_bsy.n>0){o.classList.add("on");_bsy.s=Date.now()}},300);
   if(_bsy.n===0){clearTimeout(_bsy.t);_bsy.t=null;if(o.classList.contains("on"))setTimeout(()=>{if(_bsy.n===0)o.classList.remove("on")},Math.max(0,700-(Date.now()-_bsy.s)))}
 }
+/* background photo work (queue upload, trash, photo download) runs without the Loading popup */
+(()=>{const q=f=>function(){_quiet++;let r;try{r=f.apply(this,arguments)}catch(e){_quiet--;throw e}
+  return (r&&r.finally)?r.finally(()=>{_quiet--}):(_quiet--,r)};
+  try{pumpRun=q(pumpRun)}catch(e){}try{pumpTrash=q(pumpTrash)}catch(e){}try{phLoad=q(phLoad)}catch(e){}})();
 /* ================= install-friendly bio ask ================= */
 function bioAsk(){if(!BIO_OK||bioOn()||LS.get("bioask")||!((S&&S.code)||CUR_CODE))return;$("#bq").classList.add("on")}
 $("#bqy").onclick=async()=>{$("#bq").classList.remove("on");LS.set("bioask",1);await bioToggle()};
@@ -2274,7 +2281,12 @@ function ownXfer(){
   }
   go("login");
 })();
-if("serviceWorker" in navigator&&location.protocol==="https:")addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+if("serviceWorker" in navigator&&location.protocol==="https:"){
+  const hadSW=!!navigator.serviceWorker.controller;
+  /* new version installed -> reload once (only when no photo is being processed/uploaded) so the update shows on the very next open */
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!hadSW)return;const go=()=>{if(typeof pumping!=="undefined"&&pumping||typeof _quiet!=="undefined"&&_quiet>0)return setTimeout(go,3000);if(sessionStorage.getItem("swr"))return;try{sessionStorage.setItem("swr","1")}catch(e){}location.reload()};go()});
+  addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+}
 </script>
 </body>
 </html>
