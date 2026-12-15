@@ -244,6 +244,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 #vwlb button{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:20px;min-width:44px;height:44px;font-size:20px;cursor:pointer}
 #vwlb .b{display:flex;justify-content:center;gap:16px;padding:12px 0 calc(14px + env(safe-area-inset-bottom,0px))}
 .scw{position:relative}.scw .sc{width:100%}.scw .scs{position:absolute;top:8px;right:8px;padding:5px 9px;border-radius:16px;background:var(--card);z-index:1}
+.dlm{position:fixed;inset:0;z-index:86;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px}.dlm .bx{background:var(--card);color:var(--ink);border-radius:12px;max-width:420px;width:100%;padding:18px}.dlm h3{margin:0 0 8px}
 .shl{display:flex;flex-direction:column;gap:6px}
 .shc{font:800 20px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.12em;color:var(--acc)}
 .shi{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px;background:var(--card)}
@@ -326,6 +327,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 <section class="view" id="v-share"></section>
 <section class="view" id="v-shares"></section>
 <section class="view" id="v-status"></section>
+<section class="view" id="v-dl"></section>
 <section class="view" id="v-admins"></section>
 <section class="view" id="v-examples"></section>
 <section class="view" id="v-sys"></section>
@@ -1307,8 +1309,8 @@ async function syncNow(){closeMenu();await pump();await refresh();if(cur==="dash
 addEventListener("online",()=>{pump();refresh().catch(()=>{});updBadge()});addEventListener("offline",()=>updBadge());
 
 /* ================= navigation + side menu ================= */
-const VIEWS=["login","dash","new","photos","prev","setup","share","shares","status","logos","admins","examples","sys"];
-const TITLES={login:"Login",dash:"All schools",new:"New school",photos:"Photos",prev:"Report preview",setup:"School setup",share:"Share progress",shares:"Shared links",status:"Live status",logos:"Logos",admins:"Admins",examples:"Guide examples",sys:"Connection & Account"};
+const VIEWS=["login","dash","new","photos","prev","setup","share","shares","status","dl","logos","admins","examples","sys"];
+const TITLES={login:"Login",dash:"All schools",new:"New school",photos:"Photos",prev:"Report preview",setup:"School setup",share:"Share progress",shares:"Shared links",status:"Live status",dl:"Download access",logos:"Logos",admins:"Admins",examples:"Guide examples",sys:"Connection & Account"};
 function closeMenu(){$("#drawer").classList.remove("open");$("#scrim").classList.remove("show");if(bTemp==="more"){bTemp=null;renderBnav()}}
 $("#ham").onclick=()=>{$("#drawer").classList.add("open");$("#scrim").classList.add("show")};$("#scrim").onclick=closeMenu;
 function go(v){
@@ -1316,12 +1318,12 @@ function go(v){
   if(ROLE==="tl"&&v!=="share")v="photos";
   if(ROLE==="admin"&&!S&&["photos","prev","setup","share"].includes(v))v="dash";
   if(v==="shares"&&!ISDEV)v="dash";
-  if(ROLE==="admin"&&((v==="logos"&&!(ISDEV||PERM.logos))||(v==="admins"&&!ISDEV)||(v==="status"&&!(ISDEV||PERM.status))))v="dash";
+  if(ROLE==="admin"&&((v==="logos"&&!(ISDEV||PERM.logos))||(v==="admins"&&!ISDEV)||(v==="status"&&!(ISDEV||PERM.status))||(v==="dl"&&!ISDEV)))v="dash";
   cur=v;document.body.classList.toggle("out",!ROLE);if(ROLE&&!window._exl){window._exl=1;loadEx()}
   VIEWS.forEach(x=>$("#v-"+x).classList.toggle("on",x===v));
   $("#tbt").textContent=(S&&["photos","prev","setup","share"].includes(v)?S.name+" — ":"")+(v==="sys"&&!ISDEV?"My account":TITLES[v]);
   renderMenu();renderBnav();closeMenu();window.scrollTo(0,0);
-  ({dash:loadDash,new:renderNew,photos:renderPhotos,prev:showPrev,setup:()=>{renderSetup();ownBar()},share:renderShare,shares:renderShares,status:renderStatus,logos:renderLogos,sys:renderSys,admins:renderAdmins,examples:renderExamples,login:renderLogin}[v]||(()=>{}))();
+  ({dash:loadDash,new:renderNew,photos:renderPhotos,prev:showPrev,setup:()=>{renderSetup();ownBar()},share:renderShare,shares:renderShares,status:renderStatus,dl:renderDl,logos:renderLogos,sys:renderSys,admins:renderAdmins,examples:renderExamples,login:renderLogin}[v]||(()=>{}))();
   updBadge();
 }
 function renderMenu(){
@@ -1332,7 +1334,7 @@ function renderMenu(){
   if(ROLE==="admin"){
     mh("Schools");mi("🏫  All schools","dash");mi("➕  New school","new");
     if(S){mh(S.name||"School");mi("📷  Photos","photos");mi("👁  Report preview","prev");mi("🔗  Share progress","share");mi("⚙  School setup","setup")}
-    mh("System");mi("🧩  Guide examples","examples");if(ISDEV)mi("🔗  Shared links","shares");if(ISDEV||PERM.status)mi("🟢  Live status","status");if(ISDEV||PERM.logos)mi("🖼  Logos","logos");
+    mh("System");mi("🧩  Guide examples","examples");if(ISDEV)mi("🔗  Shared links","shares");if(ISDEV||PERM.status)mi("🟢  Live status","status");if(ISDEV)mi("📥  Download access","dl");if(ISDEV||PERM.logos)mi("🖼  Logos","logos");
     if(ISDEV){mi("👥  Admins","admins");mi("🔌  Connection & Account","sys")}else mi("🔑  My account","sys");
   }else if(ROLE==="tl"){mh(S?S.name:"My school");mi("📷  Photos","photos");mi("🔗  Share progress","share");mi("📖  Photo guide",null,()=>{closeMenu();guide(null,null,null)});if(BIO_OK)mi(bioOn()?"🔓  Fingerprint / face unlock band karo":"🔐  Fingerprint / face unlock chalu karo",null,()=>{closeMenu();bioToggle()})}
   mh("");mi("↻  Sync now",null,syncNow);mi("⎋  Logout",null,logout);
@@ -1590,7 +1592,7 @@ async function dl(kind,btn){
   }catch(e){if(e&&e.code!=="declined")toast("Report nahi ban payi: "+(e.message||e))}
   finally{btn.textContent=label;btn.disabled=false}
 }
-$("#dl").onclick=()=>dl("docx",$("#dl"));$("#dlp").onclick=()=>dl("pdf",$("#dlp"));
+$("#dl").onclick=async()=>{if(await dlGate())dl("docx",$("#dl"))};$("#dlp").onclick=async()=>{if(await dlGate())dl("pdf",$("#dlp"))};
 
 /* ================= admin: logos + system ================= */
 async function loadLogos(){
@@ -2365,6 +2367,66 @@ async function renderStatus(){
   await load();
   STT=setInterval(()=>{if(cur!=="status"){clearInterval(STT);STT=0;return}if(!document.hidden)load()},30000);
 }
+
+/* ================= download permission (Admin needs Developer's OK for Word / PDF) ================= */
+const dlNeeded=()=>ROLE==="admin"&&!ISDEV;
+const mins=g=>Math.max(1,Math.ceil((g.exp-Date.now())/60000));
+async function dlActive(){_quiet++;try{const g=await dbGetR("dlgrants/"+AUTH.uid);return g&&g.exp>Date.now()?g:null}catch(e){return null}finally{_quiet--}}
+function dlGate(){
+  if(!dlNeeded())return Promise.resolve(true);
+  return new Promise(async res=>{
+    const g=await dlActive();
+    if(g){toast("Download allowed ✓ ("+mins(g)+" min baaki)");return res(true)}
+    let tm=0,done=false;const fin=v=>{if(done)return;done=true;clearInterval(tm);ov.remove();res(v)};
+    const msg=el("p",{className:"note",textContent:"Word / PDF download karne ke liye Developer ki permission zaroori hai. Developer kuch der (10–30 minute) ke liye access dega."});
+    const ask=el("button",{className:"go",type:"button",textContent:"📨 Developer se permission maango"});
+    const cls=el("button",{className:"ghost",type:"button",textContent:"Band karo"});cls.onclick=()=>fin(false);
+    const watch=()=>{clearInterval(tm);tm=setInterval(async()=>{const x=await dlActive();if(x){toast("Permission mil gayi ✓ ("+mins(x)+" min)");fin(true)}},5000)};
+    ask.onclick=async()=>{ask.disabled=true;try{await dbPutR("dlreq/"+AUTH.uid,{t:Date.now(),n:myName(),sn:(S&&S.name||"").slice(0,120)});msg.textContent="Request Developer ko bhej di ✓. Wo allow karega to ye apne aap aage badh jayega. Is screen ko khula rakho.";ask.style.display="none";watch()}catch(e){ask.disabled=false;toast("Request nahi gayi: "+e.message,6000)}};
+    const ov=el("div",{className:"dlm"},el("div",{className:"bx"},el("h3",{textContent:"🔒 Permission chahiye"}),msg,el("div",{className:"rowb"},ask,cls)));
+    document.body.append(ov);
+    try{_quiet++;const r=await dbGetR("dlreq/"+AUTH.uid);if(r&&r.t){msg.textContent="Aapki request Developer ke paas pehle se pahunchi hui hai. Allow hote hi ye apne aap aage badh jayega. Is screen ko khula rakho.";ask.textContent="📨 Dobara request bhejo";watch()}}catch(e){}finally{_quiet--}
+  });
+}
+let DLT=0,DLN=0;
+async function renderDl(){
+  const v=$("#v-dl");v.innerHTML="";clearInterval(DLT);DLT=0;if(!ISDEV)return;
+  const box=el("div");v.append(el("div",{className:"card"},el("h2",{textContent:"Download access (Word / PDF)"}),el("p",{className:"note",textContent:"Admin Word / PDF tabhi download kar sakta hai jab yahan se uska time-limit wala access ho. Access time khatam hote hi apne aap band ho jata hai."})),box);
+  const load=async()=>{
+    let Q={},G={},R={};
+    try{[Q,G,R]=await Promise.all([dbGetR("dlreq"),dbGetR("dlgrants"),dbGetR("roles")]);Q=Q||{};G=G||{};R=R||{}}catch(e){box.textContent="Load nahi hua: "+e.message;return}
+    const nm=uid=>(R[uid]&&R[uid].name)||(Q[uid]&&Q[uid].n)||(G[uid]&&G[uid].n)||"Admin";
+    const give=async(uid,m)=>{try{await dbPutR("dlgrants/"+uid,{exp:Date.now()+m*60000,t:Date.now(),n:nm(uid),by:AUTH.uid});try{await dbDelR("dlreq/"+uid)}catch(e){}toast(nm(uid)+" ko "+m+" min ka access diya ✓");load()}catch(e){toast("Nahi hua: "+e.message,6000)}};
+    const btns=uid=>["10","20","30"].map(m=>{const b=el("button",{className:"go",type:"button",textContent:m+" min"});b.onclick=()=>give(uid,+m);return b});
+    box.innerHTML="";
+    const sec=(t,n)=>box.append(el("h3",{textContent:t+" ("+n+")"}));
+    const rq=Object.entries(Q).filter(([,x])=>x);DLN=rq.length;
+    sec("📨 Requests",rq.length);
+    if(!rq.length)box.append(el("p",{className:"note",textContent:"Abhi koi request nahi."}));
+    rq.sort((a,b)=>(b[1].t||0)-(a[1].t||0)).forEach(([uid,x])=>{
+      const rj=el("button",{className:"ghost",type:"button",textContent:"✕ Mana karo"});rj.onclick=async()=>{try{await dbDelR("dlreq/"+uid);load()}catch(e){toast("Nahi hua: "+e.message)}};
+      box.append(el("div",{className:"shi"},el("b",{textContent:nm(uid)}),el("div",{className:"m",textContent:(x.sn?x.sn+" · ":"")+agoTxt(x.t)}),el("div",{className:"rowb"},...btns(uid),rj)));
+    });
+    const ac=Object.entries(G).filter(([,x])=>x&&x.exp>Date.now());
+    sec("✅ Abhi access wale",ac.length);
+    if(!ac.length)box.append(el("p",{className:"note",textContent:"Abhi kisi ke paas access nahi."}));
+    ac.forEach(([uid,x])=>{
+      const rv=el("button",{className:"ghost",type:"button",textContent:"🚫 Access band karo",style:"color:var(--bad)"});
+      arm(rv,async()=>{try{await dbDelR("dlgrants/"+uid);toast("Access band ✓");load()}catch(e){toast("Nahi hua: "+e.message)}},"Pakka? Tap again");
+      box.append(el("div",{className:"shi"},el("b",{textContent:nm(uid)}),el("div",{className:"m",textContent:mins(x)+" min baaki"}),el("div",{className:"rowb"},...btns(uid).map(b=>{b.textContent="+"+b.textContent;return b}),rv)));
+    });
+    const ad=Object.entries(R).filter(([,x])=>x&&x.r==="admin");
+    sec("👥 Kisi bhi Admin ko access do",ad.length);
+    ad.sort((a,b)=>(a[1].name||"").localeCompare(b[1].name||"")).forEach(([uid,x])=>box.append(el("div",{className:"shi"},el("b",{textContent:x.name||"Admin"}),el("div",{className:"rowb",style:"margin-top:8px"},...btns(uid)))));
+  };
+  await load();
+  DLT=setInterval(()=>{if(cur!=="dl"){clearInterval(DLT);DLT=0;return}if(!document.hidden)load()},15000);
+}
+/* developer gets a toast when an admin asks for download permission */
+setInterval(async()=>{
+  if(!ISDEV||!AUTH||ROLE!=="admin"||document.hidden||!cfgOk())return;
+  _quiet++;try{const Q=await dbGetR("dlreq")||{},n=Object.keys(Q).length;if(n>DLN&&cur!=="dl")toast("📥 "+n+" Admin ne download permission maangi hai (Menu → Download access)",9000);DLN=n}catch(e){}finally{_quiet--}
+},30000);
 /* ================= progress sharing (TL / Admin / Developer create) + supervisor read-only view ================= */
 const vwEmail=c=>"vw-"+c.toLowerCase()+"@dc-school.app",vwPass=c=>"vw_"+c;
 const vwLink=c=>location.origin+location.pathname+"#vw="+btoa(JSON.stringify({f:CFG.fb,a:CFG.ak,s:CFG.sc,k:CFG.key,i:CFG.idt,t:CFG.tok,c}));
