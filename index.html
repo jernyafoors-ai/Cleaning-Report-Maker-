@@ -260,6 +260,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 #rfz{position:fixed;inset:0;background:rgba(0,0,0,.94);z-index:84;display:none;flex-direction:column}#rfz.on{display:flex}
 #rfz .zt{display:flex;gap:8px;justify-content:flex-end;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px}#rfz .zt button{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:10px;min-width:46px;height:46px;font-size:22px;cursor:pointer}
 #rfz .zs{flex:1;min-height:0;overflow:auto;touch-action:pan-x pan-y pinch-zoom;display:flex}#rfz .zs img{margin:auto;display:block;max-width:none}
+.rfit{display:block;width:100%;text-align:left;margin:0 0 8px;padding:14px;font-size:15px;font-weight:600;text-transform:capitalize;background:var(--card)}
+#rfi{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:86;display:none;align-items:center;justify-content:center;padding:16px}#rfi.on{display:flex}
+.rfib{background:var(--card);color:var(--ink);width:100%;max-width:420px;border-radius:18px;padding:18px 16px 14px}.rfib h2{margin:0 0 10px;font-size:18px}
+.rfst{display:flex;gap:12px;align-items:center;margin:12px 0;opacity:0;transform:translateY(12px);animation:rfup .5s ease forwards}.rfst:nth-of-type(1){animation-delay:.15s}.rfst:nth-of-type(2){animation-delay:.8s}.rfst:nth-of-type(3){animation-delay:1.45s}
+.rfst p{margin:0}.rfn{flex:none;width:44px;height:44px;border-radius:50%;background:var(--hl);display:grid;place-items:center;font-size:22px;border:2px solid var(--acc)}.rfn.pu{animation:rfpu 1.2s ease-in-out infinite}
+.rfbt{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}.rfbt button{flex:1;min-width:130px}
+@keyframes rfup{to{opacity:1;transform:none}}@keyframes rfpu{50%{transform:scale(1.18);box-shadow:0 0 0 6px var(--hl)}}
+@media (prefers-reduced-motion:reduce){.rfst{animation:none;opacity:1;transform:none}.rfn.pu{animation:none}}
 </style>
 </head>
 <body class="out">
@@ -365,6 +373,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 <div id="vwlb" role="dialog" aria-label="Photo"><div class="t"><span id="vwlc"></span><button type="button" id="vwlx" aria-label="Close">✕</button></div><div class="s"><img id="vwli" alt=""></div><div class="b"><button type="button" id="vwlp" aria-label="Previous">‹</button><button type="button" id="vwln" aria-label="Next">›</button></div></div>
 <div id="toast" role="status"></div>
 <div id="rfv" role="dialog" aria-label="Reference"><div class="rft"><div id="rfc"></div><button id="rfdel" type="button" aria-label="Delete reference" style="display:none">🗑</button><button id="rfx" type="button" aria-label="Close">✕</button></div><div id="rfb"></div></div>
+<div id="rfi" role="dialog" aria-label="Reference"><div class="rfib"><h2>Naya: Reference / Examples</h2>
+<div class="rfst"><span class="rfn pu">☰</span><p>Menu ☰ kholo → Reference / Examples dabao.</p></div>
+<div class="rfst"><span class="rfn">📖</span><p>Har kaam ki perfect Before / During / After photos dekho.</p></div>
+<div class="rfst"><span class="rfn">📷</span><p>Phir waise hi kaam karo aur apni photos lo.</p></div>
+<div class="rfbt"><button class="go" id="rfig" type="button">Reference dekho</button><button class="ghost" id="rfik" type="button">Samajh gaya</button></div></div></div>
 <div id="rfz" role="dialog" aria-label="Reference photo"><div class="zt"><button id="rfzm" type="button" aria-label="Zoom out">−</button><button id="rfzr" type="button" aria-label="Reset zoom">1×</button><button id="rfzp" type="button" aria-label="Zoom in">+</button><button id="rfzx" type="button" aria-label="Close">✕</button></div><div class="zs"><img id="rfzi" alt=""></div></div>
 <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -1348,9 +1361,9 @@ function renderMenu(){
   if(ROLE==="admin"){
     mh("Schools");mi("🏫  All schools","dash");mi("➕  New school","new");
     if(S){mh(S.name||"School");mi("📷  Photos","photos");mi("👁  Report preview","prev");mi("🔗  Share progress","share");mi("⚙  School setup","setup")}
-    mh("System");mi("🧩  Guide examples","examples");if(ISDEV)mi("🔗  Shared links","shares");if(ISDEV||PERM.status)mi("🟢  Live status","status");if(ISDEV)mi("📥  Download access","dl");if(ISDEV||PERM.logos)mi("🖼  Logos","logos");
+    mh("System");mi("🧩  Guide examples","examples");mi("📖  Reference library",null,()=>{closeMenu();refLibOpen()});if(ISDEV)mi("🔗  Shared links","shares");if(ISDEV||PERM.status)mi("🟢  Live status","status");if(ISDEV)mi("📥  Download access","dl");if(ISDEV||PERM.logos)mi("🖼  Logos","logos");
     if(ISDEV){mi("👥  Admins","admins");mi("🔌  Connection & Account","sys")}else mi("🔑  My account","sys");
-  }else if(ROLE==="tl"){mh(S?S.name:"My school");mi("📷  Photos","photos");mi("🔗  Share progress","share");mi("📖  Photo guide",null,()=>{closeMenu();guide(null,null,null)});if(BIO_OK)mi(bioOn()?"🔓  Fingerprint / face unlock band karo":"🔐  Fingerprint / face unlock chalu karo",null,()=>{closeMenu();bioToggle()})}
+  }else if(ROLE==="tl"){mh(S?S.name:"My school");mi("📷  Photos","photos");mi("📖  Reference / Examples",null,()=>{closeMenu();refLibOpen()});mi("🔗  Share progress","share");mi("📖  Photo guide",null,()=>{closeMenu();guide(null,null,null)});if(BIO_OK)mi(bioOn()?"🔓  Fingerprint / face unlock band karo":"🔐  Fingerprint / face unlock chalu karo",null,()=>{closeMenu();bioToggle()})}
   mh("");mi("↻  Sync now",null,syncNow);mi("⎋  Logout",null,logout);
 }
 
@@ -1899,7 +1912,7 @@ $("#gdgo").onclick=()=>{const g=GD.go;if($("#gdskip").checked)LS.set("gskip",Dat
    Stored: config/refs/<key> = {n,t,s:{b:[{url,w,h,ar}],d:[],a:[]}} (800px JPEG, same method as Guide examples); config/refsIdx/<key> = t (tiny list).
    <key> = hash of the activity NAME, so the same reference shows in every school that has an activity with that name. */
 let REFIDX=null,REFT=0,REFLOAD=false;
-const refKey=n=>{const t=String(n||"").trim().toLowerCase().replace(/\s+/g," ");if(!t)return"";let h1=5381,h2=52711;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);h1=((h1*33)^c)>>>0;h2=((h2*31)+c)>>>0}return"r"+h1.toString(36)+h2.toString(36)};
+const refKey=n=>{const t=String(n||"").trim().toLowerCase().replace(/\s+/g," ").replace(/[^\p{L}\p{N}\p{M} _-]/gu,"_").slice(0,120);return t?"n:"+t:""};
 async function refLoadIdx(force){
   if(REFLOAD||!AUTH||!cfgOk())return false;if(!force&&REFIDX&&Date.now()-REFT<120000)return false;
   REFLOAD=true;try{const o=await dbGetR("config/refsIdx");const n=o&&typeof o==="object"?o:{};const ch=JSON.stringify(n)!==JSON.stringify(REFIDX||{});REFIDX=n;REFT=Date.now();return ch||true}catch(e){return false}finally{REFLOAD=false}
@@ -1916,6 +1929,7 @@ function refDecorate(){
     if(bar.children.length)h.after(bar);
   });
   if(!REFLOAD&&(!REFIDX||Date.now()-REFT>=120000)){const rt=refLoadIdx();rt&&rt.then(ok=>{if(ok&&cur==="photos")refDecorate()})}
+  try{refIntro()}catch(e){}
 }
 async function refSave(a){
   a=curAct(a);const key=refKey(nameOf(a));if(!key)return;
@@ -1938,11 +1952,28 @@ async function refGet(key){
   try{const d=await dbGetR("config/refs/"+key);if(d&&d.s){try{await lput("kv","ref:"+key,{t:d.t,d})}catch(e){}return d}}catch(e){if(c&&c.d)return c.d;throw e}
   return c&&c.d?c.d:null;
 }
-async function refOpen(name){
-  const key=refKey(name);if(!key)return;
+let RFLIB=false,RFDET=false;
+function refOpen(name){return refOpenKey(refKey(name),name,false)}
+async function refLibOpen(){
+  try{await refLoadIdx(true)}catch(e){}
+  refShowList();
+}
+function refShowList(){
+  RFDET=false;RFLIB=true;
+  $("#rfc").textContent="Reference / Examples";$("#rfdel").style.display="none";
+  const bd=$("#rfb");bd.textContent="";
+  const keys=Object.keys(REFIDX||{}).filter(k=>k.indexOf("n:")===0).sort();
+  bd.append(el("p",{className:"note",textContent:"Kisi kaam par tap karo aur dekho wo perfect kaise hota hai."}));
+  if(!keys.length)bd.append(el("p",{className:"note",textContent:"Abhi koi reference nahi hai."}));
+  keys.forEach(k=>{const b=el("button",{type:"button",className:"ghost rfit",textContent:"📖  "+k.slice(2)});b.onclick=()=>refOpenKey(k,k.slice(2),true);bd.append(b)});
+  $("#rfv").classList.add("on");document.body.style.overflow="hidden";bd.scrollTop=0;
+}
+async function refOpenKey(key,title,fromLib){
+  if(!key)return;
   let d;try{d=await refGet(key)}catch(e){return toast("Reference khul nahi paya. Internet check karo.",5000)}
   if(!d||!d.s)return toast("Is activity ka reference abhi nahi hai.");
-  $("#rfc").textContent=d.n||name;const bd=$("#rfb");bd.textContent="";
+  RFDET=true;RFLIB=!!fromLib;
+  $("#rfc").textContent=d.n||title;const bd=$("#rfb");bd.textContent="";
   [["b",0],["d",1],["a",2]].forEach(([k,j])=>{
     const L=(d.s[k]||[]).filter(x=>safeImg(x.url));if(!L.length)return;
     const sec=el("div",{className:"rfs"}),h=el("h3",{textContent:STAGES[j],style:"color:"+CGC[k]}),g=el("div",{className:"rfg"});
@@ -1950,13 +1981,21 @@ async function refOpen(name){
     sec.append(h,g);bd.append(sec);
   });
   const dl=$("#rfdel");dl.style.display=ROLE==="admin"?"":"none";dl.textContent="🗑";delete dl.dataset.arm;
-  arm(dl,async()=>{try{await dbDelR("config/refs/"+key);await dbDelR("config/refsIdx/"+key);if(REFIDX)delete REFIDX[key];try{await ldel("kv","ref:"+key)}catch(e){}$("#rfv").classList.remove("on");document.body.style.overflow="";toast("Reference hat gaya.");if(cur==="photos")refDecorate()}catch(e){toast("Delete nahi hua: "+e.message)}},"Pakka? Tap again");
+  arm(dl,async()=>{try{await dbDelR("config/refs/"+key);await dbDelR("config/refsIdx/"+key);if(REFIDX)delete REFIDX[key];try{await ldel("kv","ref:"+key)}catch(e){}toast("Reference hat gaya.");if(RFLIB)refShowList();else{$("#rfv").classList.remove("on");document.body.style.overflow="";RFDET=false}if(cur==="photos")refDecorate()}catch(e){toast("Delete nahi hua: "+e.message)}},"Pakka? Tap again");
   $("#rfv").classList.add("on");document.body.style.overflow="hidden";bd.scrollTop=0;
 }
+/* one-time hint for team leaders (only when at least one reference exists) */
+function refIntro(){
+  if(ROLE!=="tl"||LS.get("rfintro")||$("#rfi").classList.contains("on"))return;
+  if(!REFIDX||!Object.keys(REFIDX).some(k=>k.indexOf("n:")===0))return;
+  $("#rfi").classList.add("on");
+}
+const refIntroDone=()=>{LS.set("rfintro",1);$("#rfi").classList.remove("on")};
+$("#rfig").onclick=()=>{refIntroDone();refLibOpen()};$("#rfik").onclick=refIntroDone;
 let RFK=1;
 const refZ=()=>{const i=$("#rfzi");i.style.width=(RFK*100)+"%"};
 function refZoom(u){RFK=1;const i=$("#rfzi");i.src=u;refZ();$("#rfz").classList.add("on")}
-$("#rfx").onclick=()=>{$("#rfv").classList.remove("on");document.body.style.overflow=""};
+$("#rfx").onclick=()=>{if(RFDET&&RFLIB){refShowList();return}$("#rfv").classList.remove("on");document.body.style.overflow="";RFDET=false;RFLIB=false};
 $("#rfzx").onclick=()=>{$("#rfz").classList.remove("on");$("#rfzi").removeAttribute("src")};
 $("#rfzp").onclick=()=>{RFK=Math.min(6,RFK*1.4);refZ()};$("#rfzm").onclick=()=>{RFK=Math.max(1,RFK/1.4);refZ()};$("#rfzr").onclick=()=>{RFK=1;refZ()};
 document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if($("#rfz").classList.contains("on"))$("#rfzx").onclick();else if($("#rfv").classList.contains("on"))$("#rfx").onclick()});
@@ -2283,6 +2322,7 @@ Object.assign(I18N,{"Owner badlo (Developer)": ["Change owner (Developer)", "ت�
 Object.assign(I18N,{"⚠ purani tab band karo": ["⚠ close old tabs", "⚠ أغلق التبويبات القديمة", "⚠ पुराने टैब बंद करो", "⚠ पुराना ट्याब बन्द गर्नुहोस्", "⚠ পুরনো ট্যাব বন্ধ করুন", "⚠ பழைய டேப்களை மூடவும்"]});
 Object.assign(I18N,{"Is box me pehle se 3 photos hain, isliye aapki extra photo upload nahi hui.": ["This box already has 3 photos, so your extra photo was not uploaded.", "هذا المربع يحتوي بالفعل على 3 صور، لذلك لم تُرفع صورتك الإضافية.", "इस बॉक्स में पहले से 3 फ़ोटो हैं, इसलिए आपकी एक्स्ट्रा फ़ोटो अपलोड नहीं हुई।", "यो बक्समा पहिले नै 3 फोटो छन्, त्यसैले तपाईंको थप फोटो अपलोड भएन।", "এই বক্সে আগে থেকেই 3টি ছবি আছে, তাই আপনার অতিরিক্ত ছবি আপলোড হয়নি।", "இந்தப் பெட்டியில் ஏற்கனவே 3 புகைப்படங்கள் உள்ளன, அதனால் உங்கள் கூடுதல் புகைப்படம் பதிவேற்றப்படவில்லை."]});
 Object.assign(I18N,{"Reference":["Reference","المرجع","रेफ़रेंस","सन्दर्भ","রেফারেন্স","குறிப்பு"],"Reference banao":["Set as reference","اجعلها مرجعًا","रेफ़रेंस बनाओ","सन्दर्भ बनाउनुहोस्","রেফারেন্স বানান","குறிப்பாக அமை"],"Reference badlo":["Replace reference","استبدال المرجع","रेफ़रेंस बदलो","सन्दर्भ बदल्नुहोस्","রেফারেন্স বদলান","குறிப்பை மாற்று"],"Reference save ho gaya ✓":["Reference saved ✓","تم حفظ المرجع ✓","रेफ़रेंस सेव हो गया ✓","सन्दर्भ सुरक्षित भयो ✓","রেফারেন্স সংরক্ষিত ✓","குறிப்பு சேமிக்கப்பட்டது ✓"],"Reference ban raha hai…":["Creating reference…","جارٍ إنشاء المرجع…","रेफ़रेंस बन रहा है…","सन्दर्भ बन्दैछ…","রেফারেন্স তৈরি হচ্ছে…","குறிப்பு உருவாகிறது…"],"Reference hat gaya.":["Reference removed.","تمت إزالة المرجع.","रेफ़रेंस हट गया।","सन्दर्भ हटाइयो।","রেফারেন্স সরানো হয়েছে।","குறிப்பு நீக்கப்பட்டது."],"Is activity me abhi koi photo nahi hai.":["This activity has no photos yet.","لا توجد صور في هذا النشاط بعد.","इस activity में अभी कोई फ़ोटो नहीं है।","यो activity मा अहिलेसम्म कुनै फोटो छैन।","এই activity-তে এখনো কোনো ছবি নেই।","இந்த activity-யில் இன்னும் புகைப்படங்கள் இல்லை."],"Reference khul nahi paya. Internet check karo.":["Could not open the reference. Check your internet.","تعذّر فتح المرجع. تحقق من الإنترنت.","रेफ़रेंस नहीं खुला। इंटरनेट चेक करो।","सन्दर्भ खुलेन। इन्टरनेट जाँच गर्नुहोस्।","রেফারেন্স খোলা যায়নি। ইন্টারনেট দেখুন।","குறிப்பைத் திறக்க முடியவில்லை. இணையத்தைச் சரிபார்க்கவும்."],"Is activity ka reference abhi nahi hai.":["This activity has no reference yet.","لا يوجد مرجع لهذا النشاط بعد.","इस activity का रेफ़रेंस अभी नहीं है।","यो activity को सन्दर्भ अहिलेसम्म छैन।","এই activity-র রেফারেন্স এখনো নেই।","இந்த activity-க்கு குறிப்பு இன்னும் இல்லை."]});
+Object.assign(I18N,{"Naya: Reference / Examples":["New: Reference / Examples","جديد: المراجع / الأمثلة","नया: रेफ़रेंस / उदाहरण","नयाँ: सन्दर्भ / उदाहरण","নতুন: রেফারেন্স / উদাহরণ","புதியது: குறிப்பு / எடுத்துக்காட்டுகள்"],"Menu ☰ kholo → Reference / Examples dabao.":["Open the Menu ☰ → tap Reference / Examples.","افتح القائمة ☰ ← اضغط المراجع / الأمثلة.","मेन्यू ☰ खोलो → रेफ़रेंस / उदाहरण दबाओ।","मेनु ☰ खोल्नुहोस् → सन्दर्भ / उदाहरण थिच्नुहोस्।","মেনু ☰ খুলুন → রেফারেন্স / উদাহরণ চাপুন।","மெனு ☰ திறந்து → குறிப்பு / எடுத்துக்காட்டுகள் தட்டவும்."],"Har kaam ki perfect Before / During / After photos dekho.":["See perfect Before / During / After photos for each job.","شاهد صور قبل / أثناء / بعد المثالية لكل عمل.","हर काम की परफ़ेक्ट Before / During / After फ़ोटो देखो।","हरेक कामका उत्तम Before / During / After फोटो हेर्नुहोस्।","প্রতিটি কাজের নিখুঁত Before / During / After ছবি দেখুন।","ஒவ்வொரு வேலைக்கும் சிறந்த Before / During / After புகைப்படங்களைப் பாருங்கள்."],"Phir waise hi kaam karo aur apni photos lo.":["Then do the work the same way and take your photos.","ثم نفّذ العمل بالطريقة نفسها والتقط صورك.","फिर वैसे ही काम करो और अपनी फ़ोटो लो।","त्यसपछि त्यसरी नै काम गरेर आफ्ना फोटो लिनुहोस्।","তারপর একইভাবে কাজ করে নিজের ছবি তুলুন।","பிறகு அதே முறையில் வேலை செய்து உங்கள் புகைப்படங்களை எடுங்கள்."],"Reference dekho":["View references","عرض المراجع","रेफ़रेंस देखो","सन्दर्भ हेर्नुहोस्","রেফারেন্স দেখুন","குறிப்புகளைப் பாருங்கள்"],"Samajh gaya":["Got it","فهمت","समझ गया","बुझेँ","বুঝেছি","புரிந்தது"],"Reference / Examples":["Reference / Examples","المراجع / الأمثلة","रेफ़रेंस / उदाहरण","सन्दर्भ / उदाहरण","রেফারেন্স / উদাহরণ","குறிப்பு / எடுத்துக்காட்டுகள்"],"Reference library":["Reference library","مكتبة المراجع","रेफ़रेंस लाइब्रेरी","सन्दर्भ पुस्तकालय","রেফারেন্স লাইব্রেরি","குறிப்பு நூலகம்"],"Abhi koi reference nahi hai.":["No references yet.","لا توجد مراجع بعد.","अभी कोई रेफ़रेंस नहीं है।","अहिलेसम्म कुनै सन्दर्भ छैन।","এখনো কোনো রেফারেন্স নেই।","இன்னும் குறிப்புகள் இல்லை."],"Kisi kaam par tap karo aur dekho wo perfect kaise hota hai.":["Tap any job to see how it should be done perfectly.","اضغط على أي عمل لترى كيف يجب تنفيذه بشكل مثالي.","किसी भी काम पर टैप करो और देखो वो परफ़ेक्ट कैसे होता है।","कुनै पनि कामलाई थिच्नुहोस् र त्यो उत्तम रूपमा कसरी गरिन्छ हेर्नुहोस्।","যেকোনো কাজে ট্যাপ করুন এবং দেখুন সেটা নিখুঁতভাবে কীভাবে করতে হয়।","எந்த வேலையையும் தட்டி, அது எப்படி சரியாகச் செய்யப்பட வேண்டும் என்று பாருங்கள்."]});
 function tr(s){
   if(LANG==="hg")return s;
   const m=s.match(/^(\s*)([\s\S]*?)(\s*)$/),t=m[2];if(!t)return s;
