@@ -249,6 +249,17 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 .shc{font:800 20px/1.2 ui-monospace,Consolas,monospace;letter-spacing:.12em;color:var(--acc)}
 .shi{border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px;background:var(--card)}
 .shi .m{font-size:12.5px;color:var(--mut);margin:2px 0 8px}
+
+/* ---- Reference photos (read-only) ---- */
+.rfbar{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 10px}.rfbar button{width:auto;font-size:13px;padding:6px 12px;font-weight:600}.rfbar .rfo{background:var(--acc);color:var(--accink);border-color:var(--acc)}
+#rfv{position:fixed;inset:0;background:var(--bg,#fff);z-index:82;display:none;flex-direction:column}#rfv.on{display:flex}
+.rft{display:flex;gap:8px;align-items:center;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;border-bottom:1px solid var(--line)}.rft #rfc{flex:1;font-weight:700;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rft button{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:10px;min-width:46px;height:42px;font-size:18px;cursor:pointer}
+#rfb{flex:1;min-height:0;overflow:auto;padding:10px 12px calc(20px + env(safe-area-inset-bottom,0px))}
+.rfs h3{margin:14px 0 8px;font-size:15px}.rfg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.rfg figure{margin:0}.rfg img{width:100%;display:block;border-radius:8px;border:2px solid;cursor:zoom-in;background:var(--line);-webkit-user-drag:none;user-select:none}.rfg figcaption{font-size:11px;color:var(--mut);margin-top:2px;text-align:center}
+#rfz{position:fixed;inset:0;background:rgba(0,0,0,.94);z-index:84;display:none;flex-direction:column}#rfz.on{display:flex}
+#rfz .zt{display:flex;gap:8px;justify-content:flex-end;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px}#rfz .zt button{background:rgba(255,255,255,.16);color:#fff;border:0;border-radius:10px;min-width:46px;height:46px;font-size:22px;cursor:pointer}
+#rfz .zs{flex:1;min-height:0;overflow:auto;touch-action:pan-x pan-y pinch-zoom;display:flex}#rfz .zs img{margin:auto;display:block;max-width:none}
 </style>
 </head>
 <body class="out">
@@ -353,6 +364,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 <div id="vwv" aria-label="School progress"></div>
 <div id="vwlb" role="dialog" aria-label="Photo"><div class="t"><span id="vwlc"></span><button type="button" id="vwlx" aria-label="Close">✕</button></div><div class="s"><img id="vwli" alt=""></div><div class="b"><button type="button" id="vwlp" aria-label="Previous">‹</button><button type="button" id="vwln" aria-label="Next">›</button></div></div>
 <div id="toast" role="status"></div>
+<div id="rfv" role="dialog" aria-label="Reference"><div class="rft"><div id="rfc"></div><button id="rfdel" type="button" aria-label="Delete reference" style="display:none">🗑</button><button id="rfx" type="button" aria-label="Close">✕</button></div><div id="rfb"></div></div>
+<div id="rfz" role="dialog" aria-label="Reference photo"><div class="zt"><button id="rfzm" type="button" aria-label="Zoom out">−</button><button id="rfzr" type="button" aria-label="Reset zoom">1×</button><button id="rfzp" type="button" aria-label="Zoom in">+</button><button id="rfzx" type="button" aria-label="Close">✕</button></div><div class="zs"><img id="rfzi" alt=""></div></div>
 <script src="https://cdn.jsdelivr.net/npm/docx@8.5.0/build/index.umd.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 <script>
@@ -1171,6 +1184,7 @@ function renderPhotos(){
   if(!S)return;
   if(!acts.length)root.append(el("p",{className:"note",textContent:"Is school me abhi koi activity nahi hai."+(ROLE==="admin"?" Menu → School setup me activity add karo.":"")}));
   acts.forEach(a=>{const row=el("div",{className:"row"});a.z=[];STAGES.forEach((_,s)=>row.append(mkZone(a,s)));root.append(el("section",{className:"card"},el("h2",{textContent:nameOf(a)}),row))});
+  try{refDecorate()}catch(e){}
 }
 document.addEventListener("paste",e=>{
   if(cur!=="photos")return;const f=[...(e.clipboardData&&e.clipboardData.files||[])];if(!f.length)return;
@@ -1881,6 +1895,71 @@ function guide(s,kind,go){
 $("#gdl").onclick=e=>{const b=e.target.closest("button");if(!b)return;GLANG=b.dataset.l;LS.set("glang",GLANG);guideRender()};
 $("#gdx").onclick=()=>$("#gd").classList.remove("on");
 $("#gdgo").onclick=()=>{const g=GD.go;if($("#gdskip").checked)LS.set("gskip",Date.now()+3600000);$("#gd").classList.remove("on");g&&g()};
+/* ================= Reference photos: admin pins a finished report's photos, team leaders only VIEW them (read-only) =================
+   Stored: config/refs/<key> = {n,t,s:{b:[{url,w,h,ar}],d:[],a:[]}} (800px JPEG, same method as Guide examples); config/refsIdx/<key> = t (tiny list).
+   <key> = hash of the activity NAME, so the same reference shows in every school that has an activity with that name. */
+let REFIDX=null,REFT=0,REFLOAD=false;
+const refKey=n=>{const t=String(n||"").trim().toLowerCase().replace(/\s+/g," ");if(!t)return"";let h1=5381,h2=52711;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);h1=((h1*33)^c)>>>0;h2=((h2*31)+c)>>>0}return"r"+h1.toString(36)+h2.toString(36)};
+async function refLoadIdx(force){
+  if(REFLOAD||!AUTH||!cfgOk())return false;if(!force&&REFIDX&&Date.now()-REFT<120000)return false;
+  REFLOAD=true;try{const o=await dbGetR("config/refsIdx");const n=o&&typeof o==="object"?o:{};const ch=JSON.stringify(n)!==JSON.stringify(REFIDX||{});REFIDX=n;REFT=Date.now();return ch||true}catch(e){return false}finally{REFLOAD=false}
+}
+function refDecorate(){
+  const root=$("#acts");if(!root||(ROLE!=="tl"&&ROLE!=="admin"))return;
+  const cards=[...root.querySelectorAll(":scope > section.card")];
+  cards.forEach((c,i)=>{
+    const h=c.querySelector("h2");if(!h)return;const old=c.querySelector(":scope > .rfbar");if(old)old.remove();
+    const a=cards.length===acts.length?acts[i]:acts.find(x=>nameOf(x)===h.textContent);if(!a)return;
+    const key=refKey(nameOf(a)),has=!!(REFIDX&&key&&REFIDX[key]),bar=el("div",{className:"rfbar"});
+    if(has){const v=el("button",{type:"button",className:"ghost rfo",textContent:"📖 Reference"});v.onclick=e=>{e.stopPropagation();refOpen(nameOf(a))};bar.append(v)}
+    if(ROLE==="admin"&&key){const b=el("button",{type:"button",className:"ghost",textContent:has?"⭐ Reference badlo":"⭐ Reference banao"});arm(b,()=>refSave(a),"Pakka? Tap again");bar.append(b)}
+    if(bar.children.length)h.after(bar);
+  });
+  if(!REFLOAD&&(!REFIDX||Date.now()-REFT>=120000)){const rt=refLoadIdx();rt&&rt.then(ok=>{if(ok&&cur==="photos")refDecorate()})}
+}
+async function refSave(a){
+  a=curAct(a);const key=refKey(nameOf(a));if(!key)return;
+  const out={b:[],d:[],a:[]};let n=0;
+  try{
+    toast("Reference ban raha hai…",8000);
+    for(let s=0;s<3;s++){const sl=slots(a.p[s]).slice(0,3);for(let i=0;i<sl.length;i++){const ph=sl[i];if(!ph||ph.pending||ph.proc)continue;await ensureUrl(ph);const u=await rotUrl(ph);const sh=await shrink(d2b(u),800);out[SK[s]].push({url:sh.url,w:sh.w,h:sh.h,ar:AREAS[i]});n++}}
+    if(!n)return toast("Is activity me abhi koi photo nahi hai.");
+    const t=Date.now();
+    await dbPutR("config/refs/"+key,{n:nameOf(a),t,s:out});
+    await dbPutR("config/refsIdx/"+key,t);
+    REFIDX=REFIDX||{};REFIDX[key]=t;REFT=Date.now();
+    try{await lput("kv","ref:"+key,{t,d:{n:nameOf(a),t,s:out}})}catch(e){}
+    toast("Reference save ho gaya ✓",3000);if(cur==="photos")refDecorate();
+  }catch(e){toast("Reference save nahi hua: "+e.message,7000)}
+}
+async function refGet(key){
+  const t=REFIDX&&REFIDX[key];let c=null;try{c=await lget("kv","ref:"+key)}catch(e){}
+  if(c&&c.d&&c.t===t)return c.d;
+  try{const d=await dbGetR("config/refs/"+key);if(d&&d.s){try{await lput("kv","ref:"+key,{t:d.t,d})}catch(e){}return d}}catch(e){if(c&&c.d)return c.d;throw e}
+  return c&&c.d?c.d:null;
+}
+async function refOpen(name){
+  const key=refKey(name);if(!key)return;
+  let d;try{d=await refGet(key)}catch(e){return toast("Reference khul nahi paya. Internet check karo.",5000)}
+  if(!d||!d.s)return toast("Is activity ka reference abhi nahi hai.");
+  $("#rfc").textContent=d.n||name;const bd=$("#rfb");bd.textContent="";
+  [["b",0],["d",1],["a",2]].forEach(([k,j])=>{
+    const L=(d.s[k]||[]).filter(x=>safeImg(x.url));if(!L.length)return;
+    const sec=el("div",{className:"rfs"}),h=el("h3",{textContent:STAGES[j],style:"color:"+CGC[k]}),g=el("div",{className:"rfg"});
+    L.forEach(x=>{const f=el("figure"),im=el("img",{alt:"",draggable:false,src:x.url});im.style.borderColor=CGC[k];im.onclick=()=>refZoom(x.url);f.append(im);if(x.ar)f.append(el("figcaption",{textContent:x.ar}));g.append(f)});
+    sec.append(h,g);bd.append(sec);
+  });
+  const dl=$("#rfdel");dl.style.display=ROLE==="admin"?"":"none";dl.textContent="🗑";delete dl.dataset.arm;
+  arm(dl,async()=>{try{await dbDelR("config/refs/"+key);await dbDelR("config/refsIdx/"+key);if(REFIDX)delete REFIDX[key];try{await ldel("kv","ref:"+key)}catch(e){}$("#rfv").classList.remove("on");document.body.style.overflow="";toast("Reference hat gaya.");if(cur==="photos")refDecorate()}catch(e){toast("Delete nahi hua: "+e.message)}},"Pakka? Tap again");
+  $("#rfv").classList.add("on");document.body.style.overflow="hidden";bd.scrollTop=0;
+}
+let RFK=1;
+const refZ=()=>{const i=$("#rfzi");i.style.width=(RFK*100)+"%"};
+function refZoom(u){RFK=1;const i=$("#rfzi");i.src=u;refZ();$("#rfz").classList.add("on")}
+$("#rfx").onclick=()=>{$("#rfv").classList.remove("on");document.body.style.overflow=""};
+$("#rfzx").onclick=()=>{$("#rfz").classList.remove("on");$("#rfzi").removeAttribute("src")};
+$("#rfzp").onclick=()=>{RFK=Math.min(6,RFK*1.4);refZ()};$("#rfzm").onclick=()=>{RFK=Math.max(1,RFK/1.4);refZ()};$("#rfzr").onclick=()=>{RFK=1;refZ()};
+document.addEventListener("keydown",e=>{if(e.key!=="Escape")return;if($("#rfz").classList.contains("on"))$("#rfzx").onclick();else if($("#rfv").classList.contains("on"))$("#rfx").onclick()});
 /* ================= photo rotation ================= */
 async function rotUrl(ph){
   const rot=rotOf(ph);if(!rot)return ph.url;
@@ -2203,6 +2282,7 @@ Object.assign(I18N,{"Is device se meri cached report hatao": ["Remove my cached 
 Object.assign(I18N,{"Owner badlo (Developer)": ["Change owner (Developer)", "تغيير المالك (المطوّر)", "ओनर बदलो (डेवलपर)", "मालिक बदल्नुहोस् (डेभलपर)", "মালিক বদলান (ডেভেলপার)", "உரிமையாளரை மாற்று (டெவலப்பர்)"], "Naya owner chuno": ["Choose new owner", "اختر المالك الجديد", "नया ओनर चुनो", "नयाँ मालिक छान्नुहोस्", "নতুন মালিক বেছে নিন", "புதிய உரிமையாளரைத் தேர்ந்தெடுக்கவும்"], "Owner badal diya ✓": ["Owner changed ✓", "تم تغيير المالك ✓", "ओनर बदल दिया ✓", "मालिक बदलियो ✓", "মালিক বদলানো হয়েছে ✓", "உரிமையாளர் மாற்றப்பட்டார் ✓"], "Koi owner nahi": ["No owner", "لا يوجد مالك", "कोई ओनर नहीं", "कुनै मालिक छैन", "কোনো মালিক নেই", "உரிமையாளர் இல்லை"], "Developer: is school ko kisi bhi admin ko de sakte ho. Naya owner hi iske changes bina permission ke kar payega.": ["Developer: you can hand this school to any admin. Only the new owner can then change it without asking permission.", "المطوّر: يمكنك تسليم هذه المدرسة لأي مشرف. المالك الجديد فقط يمكنه تغييرها دون طلب إذن.", "डेवलपर: इस स्कूल को किसी भी एडमिन को दे सकते हो। इसके बाद सिर्फ नया ओनर ही बिना परमिशन इसमें बदलाव कर पाएगा।", "डेभलपर: यो स्कुल जुनसुकै एडमिनलाई दिन सक्नुहुन्छ। त्यसपछि नयाँ मालिकले मात्र अनुमति बिना परिवर्तन गर्न सक्छ।", "ডেভেলপার: এই স্কুল যেকোনো অ্যাডমিনকে দিতে পারেন। এরপর শুধু নতুন মালিকই অনুমতি ছাড়া পরিবর্তন করতে পারবেন।", "டெவலப்பர்: இந்தப் பள்ளியை எந்த நிர்வாகிக்கும் கொடுக்கலாம். அதன் பிறகு புதிய உரிமையாளர் மட்டுமே அனுமதி இல்லாமல் மாற்ற முடியும்."]});
 Object.assign(I18N,{"⚠ purani tab band karo": ["⚠ close old tabs", "⚠ أغلق التبويبات القديمة", "⚠ पुराने टैब बंद करो", "⚠ पुराना ट्याब बन्द गर्नुहोस्", "⚠ পুরনো ট্যাব বন্ধ করুন", "⚠ பழைய டேப்களை மூடவும்"]});
 Object.assign(I18N,{"Is box me pehle se 3 photos hain, isliye aapki extra photo upload nahi hui.": ["This box already has 3 photos, so your extra photo was not uploaded.", "هذا المربع يحتوي بالفعل على 3 صور، لذلك لم تُرفع صورتك الإضافية.", "इस बॉक्स में पहले से 3 फ़ोटो हैं, इसलिए आपकी एक्स्ट्रा फ़ोटो अपलोड नहीं हुई।", "यो बक्समा पहिले नै 3 फोटो छन्, त्यसैले तपाईंको थप फोटो अपलोड भएन।", "এই বক্সে আগে থেকেই 3টি ছবি আছে, তাই আপনার অতিরিক্ত ছবি আপলোড হয়নি।", "இந்தப் பெட்டியில் ஏற்கனவே 3 புகைப்படங்கள் உள்ளன, அதனால் உங்கள் கூடுதல் புகைப்படம் பதிவேற்றப்படவில்லை."]});
+Object.assign(I18N,{"Reference":["Reference","المرجع","रेफ़रेंस","सन्दर्भ","রেফারেন্স","குறிப்பு"],"Reference banao":["Set as reference","اجعلها مرجعًا","रेफ़रेंस बनाओ","सन्दर्भ बनाउनुहोस्","রেফারেন্স বানান","குறிப்பாக அமை"],"Reference badlo":["Replace reference","استبدال المرجع","रेफ़रेंस बदलो","सन्दर्भ बदल्नुहोस्","রেফারেন্স বদলান","குறிப்பை மாற்று"],"Reference save ho gaya ✓":["Reference saved ✓","تم حفظ المرجع ✓","रेफ़रेंस सेव हो गया ✓","सन्दर्भ सुरक्षित भयो ✓","রেফারেন্স সংরক্ষিত ✓","குறிப்பு சேமிக்கப்பட்டது ✓"],"Reference ban raha hai…":["Creating reference…","جارٍ إنشاء المرجع…","रेफ़रेंस बन रहा है…","सन्दर्भ बन्दैछ…","রেফারেন্স তৈরি হচ্ছে…","குறிப்பு உருவாகிறது…"],"Reference hat gaya.":["Reference removed.","تمت إزالة المرجع.","रेफ़रेंस हट गया।","सन्दर्भ हटाइयो।","রেফারেন্স সরানো হয়েছে।","குறிப்பு நீக்கப்பட்டது."],"Is activity me abhi koi photo nahi hai.":["This activity has no photos yet.","لا توجد صور في هذا النشاط بعد.","इस activity में अभी कोई फ़ोटो नहीं है।","यो activity मा अहिलेसम्म कुनै फोटो छैन।","এই activity-তে এখনো কোনো ছবি নেই।","இந்த activity-யில் இன்னும் புகைப்படங்கள் இல்லை."],"Reference khul nahi paya. Internet check karo.":["Could not open the reference. Check your internet.","تعذّر فتح المرجع. تحقق من الإنترنت.","रेफ़रेंस नहीं खुला। इंटरनेट चेक करो।","सन्दर्भ खुलेन। इन्टरनेट जाँच गर्नुहोस्।","রেফারেন্স খোলা যায়নি। ইন্টারনেট দেখুন।","குறிப்பைத் திறக்க முடியவில்லை. இணையத்தைச் சரிபார்க்கவும்."],"Is activity ka reference abhi nahi hai.":["This activity has no reference yet.","لا يوجد مرجع لهذا النشاط بعد.","इस activity का रेफ़रेंस अभी नहीं है।","यो activity को सन्दर्भ अहिलेसम्म छैन।","এই activity-র রেফারেন্স এখনো নেই।","இந்த activity-க்கு குறிப்பு இன்னும் இல்லை."]});
 function tr(s){
   if(LANG==="hg")return s;
   const m=s.match(/^(\s*)([\s\S]*?)(\s*)$/),t=m[2];if(!t)return s;
