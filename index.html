@@ -389,6 +389,8 @@ window.fetch=(...a)=>{if(_quiet>0||window._vwOn||_qu(a[0]))return _fe(...a);busy
 
 /* ================= basics ================= */
 const STAGES=["Before","During","After"],SK=["b","d","a"],MAXP=3;
+/* Final Touches: all three boxes are After photos (no Before lock); stored keys stay b/d/a */
+const isFT=a=>/final\s*touch/i.test((a&&a.name)||""),stagesOf=a=>isFT(a)?["After","After","After"]:STAGES;
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const toast=(m,ms)=>{const t=$("#toast");t.textContent=m;t.style.display="block";clearTimeout(toast.h);toast.h=setTimeout(()=>t.style.display="none",ms||3800)};
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
@@ -545,7 +547,7 @@ function slots(l){
 }
 const slotAt=(a,s,i)=>slots(a.p[s])[i]||null;
 const areaOf=(a,s,ph)=>{const i=slots(a.p[s]).indexOf(ph);return i>=0&&i<3?AREAS[i]:""};
-const beforeHas=(a,i)=>!!slots(a.p[0])[i];
+const beforeHas=(a,i)=>isFT(a)||!!slots(a.p[0])[i];
 let SW=null;
 
 function pageList(){const L=[{c:1}];acts.forEach(a=>{for(let k=0;k<tablesFor(a);k++)L.push({a,k})});L.push({e:1});return L}
@@ -626,7 +628,7 @@ function renderPreview(){
         f.append(bx("",null,"Facility Name: "+I.school),bx("",null,"FC: "+I.fc));bd.append(f);
       }
       const tb=bx("tb",{gridTemplateColumns:COLS.map(w=>"minmax(0,"+w+"fr)").join(" "),gridTemplateRows:q(HH)+" "+[0,1,2].map(r=>q(rowH(pg,r))).join(" ")});
-      ["Area",...STAGES].forEach(t=>tb.append(bx("c fill",{fontSize:pt(11)},t)));
+      ["Area",...stagesOf(pg.a)].forEach(t=>tb.append(bx("c fill",{fontSize:pt(11)},t)));
       tb.append(bx("c",{gridRow:"2 / span 3",fontSize:pt(9),fontWeight:700,padding:q(60)},nameOf(pg.a)));
       for(let r=0;r<3;r++)STAGES.forEach((_,s)=>{
         const cell=bx("c"),ph=slotAt(pg.a,s,pg.k*3+r);
@@ -678,7 +680,7 @@ async function build(){
       kids.push(tbl(PW,[PW],[row(507,[cell(PW,[para(I.bar,22,{b:1})],{fill:BL})])]),gap(187));
       kids.push(tbl(PW,[8190,2310],[row(507,[cell(8190,[para("Facility Name: "+I.school,22,{al:D.AlignmentType.LEFT})],{fill:BL}),cell(2310,[para("FC: "+I.fc,22,{al:D.AlignmentType.LEFT})],{fill:BL})])]),gap(187));
     }
-    const rows=[row(HH,["Area",...STAGES].map((t,j)=>cell(COLS[j],[para(t,22)],{fill:BL})))];
+    const rows=[row(HH,["Area",...stagesOf(pg.a)].map((t,j)=>cell(COLS[j],[para(t,22)],{fill:BL})))];
     for(let r=0;r<3;r++){
       const cs=r===0?[cell(COLS[0],[para(nameOf(pg.a),18,{b:1})],{rs:3})]:[];
       STAGES.forEach((_,s)=>{
@@ -743,7 +745,7 @@ async function buildPdf(){
     }
     const cols=COLS.map(T),RHs=[0,1,2].map(r=>T(rowH(pg,r))),tot=RHs[0]+RHs[1]+RHs[2],hh=T(HH);let x=X;
     doc.setFont("helvetica","normal");doc.setFontSize(11);
-    ["Area",...STAGES].forEach((t,j)=>{rect(x,y,cols[j],hh,1,.4);doc.text(t,x+cols[j]/2,y+hh/2+1.4,{align:"center"});x+=cols[j]});
+    ["Area",...stagesOf(pg.a)].forEach((t,j)=>{rect(x,y,cols[j],hh,1,.4);doc.text(t,x+cols[j]/2,y+hh/2+1.4,{align:"center"});x+=cols[j]});
     y+=hh;
     rect(X,y,cols[0],tot,0,.4);
     doc.setFont("helvetica","bold");doc.setFontSize(9);
@@ -1074,12 +1076,12 @@ const paintAct=(aid,s)=>{const A=acts.find(x=>x.id===aid);if(A)paintZone(A,s)};
 let shrinkQ=Promise.resolve();
 const lazyIO=("IntersectionObserver" in window)?new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){lazyIO.unobserve(e.target);const f=e.target._lz;e.target._lz=null;if(f)f()}}),{rootMargin:"500px"}):null;
 function lazyShow(t,f){if(!lazyIO){f();return}t._lz=f;lazyIO.observe(t)}
-function startPick(a,s,area,kind){pickCtx={a,s,area};guide(s,kind,()=>(kind==="gal"?galPicker:camPicker).click())}
+function startPick(a,s,area,kind){pickCtx={a,s,area};guide(isFT(a)?2:s,kind,()=>(kind==="gal"?galPicker:camPicker).click())}
 function openPick(a,s,area,kind){
   const x=AREAS.indexOf(area);
   if(slots(a.p[s])[x])return toast("Is slot me photo pehle se hai.");
   if(s>0&&!beforeHas(a,x))return toast("Pehle Before "+area+" lo");
-  if(s===0)return startPick(a,s,area,kind);
+  if(s===0||isFT(a))return startPick(a,s,area,kind);
   showRef(a,s,area);
 }
 let ARS=null;
@@ -1095,7 +1097,7 @@ function showRef(a,s,area){
     ARS.querySelector(".ar-gal").onclick=()=>{const c=ARS._c;close();c&&startPick(c.a,c.s,c.area,"gal")};
   }
   ARS._c={a,s,area};
-  ARS.querySelector(".art").textContent=STAGES[s]+" — Area "+area;
+  ARS.querySelector(".art").textContent=stagesOf(a)[s]+" — Area "+area;
   const im=ARS.querySelector(".arimg"),ref=slots(a.p[0])[AREAS.indexOf(area)];im.removeAttribute("src");
   if(ref)ensureUrl(ref).then(()=>rotUrl(ref)).then(u=>{if(ARS._c&&ARS._c.area===area)im.src=u}).catch(()=>{});
   ARS.classList.add("on");
@@ -1136,7 +1138,7 @@ async function swapAreas(a,s,i,j){
 function mkZone(a,s){
   const z=el("div",{className:"zone",tabIndex:0});z.dataset.s=s;
   z.innerHTML='<div class="tag"><span class="nm"></span><span class="ct"></span></div><div class="slots"></div><div class="thumbs"></div>';
-  z.querySelector(".nm").textContent=STAGES[s];
+  z.querySelector(".nm").textContent=stagesOf(a)[s];
   const setA=()=>{if(active&&active.z)active.z.classList.remove("active");active={a,s,z};z.classList.add("active")};
   z.addEventListener("click",setA);z.addEventListener("focus",setA);
   ["dragenter","dragover"].forEach(ev=>z.addEventListener(ev,e=>{e.preventDefault();z.classList.add("over")}));
@@ -1170,7 +1172,7 @@ function paintZone(a,s){
     const cam=el("button",{type:"button",textContent:"📷"}),gal=el("button",{type:"button",textContent:"🖼"});
     cam.setAttribute("aria-label",tr("Camera"));gal.setAttribute("aria-label",tr("Gallery"));
     if(ph){
-      t.classList.add("has");thumb(ph,t,STAGES[s]+" "+ar);
+      t.classList.add("has");thumb(ph,t,stagesOf(a)[s]+" "+ar);
       if(SW&&SW.a===a&&SW.s===s&&SW.ph===ph)t.classList.add("sel");
       t.onclick=e=>{e.stopPropagation();if(ph.proc)return;if(SW)swapTap(a,s,i,t);else lbOpen(a,s,a.p[s].indexOf(ph))};
       if(adm&&!ph.proc){const sw=el("button",{type:"button",textContent:"⇄",className:"sw",title:tr("Jagah badlo")});sw.setAttribute("aria-label",tr("Jagah badlo"));sw.onclick=e=>{e.stopPropagation();swapTap(a,s,i,t)};t.append(sw)}
@@ -1187,9 +1189,10 @@ function paintZone(a,s){
     w.append(t,el("div",{className:"sb"},cam,gal));kept.push(w);
   });
   box.textContent="";kept.forEach(w=>box.append(w));
-  sl.slice(3).forEach((ph,n)=>{if(!ph)return;const d=el("div",{className:"tile has"});d.style.cursor="zoom-in";thumb(ph,d,STAGES[s]+" "+(n+4));d.onclick=()=>lbOpen(a,s,a.p[s].indexOf(ph));ex.append(d)});
+  sl.slice(3).forEach((ph,n)=>{if(!ph)return;const d=el("div",{className:"tile has"});d.style.cursor="zoom-in";thumb(ph,d,stagesOf(a)[s]+" "+(n+4));d.onclick=()=>lbOpen(a,s,a.p[s].indexOf(ph));ex.append(d)});
   z.querySelector(".ct").textContent=a.p[s].length+"/"+MAXP;
   z.classList.toggle("full",a.p[s].length>0);z.classList.toggle("max",a.p[s].length>=MAXP);
+  if(s===0){paintZone(a,1);paintZone(a,2)}
 }
 function renderPhotos(){
   const root=$("#acts");root.innerHTML="";active=null;SW=null;
@@ -1976,7 +1979,7 @@ async function refOpenKey(key,title,fromLib){
   $("#rfc").textContent=d.n||title;const bd=$("#rfb");bd.textContent="";
   [["b",0],["d",1],["a",2]].forEach(([k,j])=>{
     const L=(d.s[k]||[]).filter(x=>safeImg(x.url));if(!L.length)return;
-    const sec=el("div",{className:"rfs"}),h=el("h3",{textContent:STAGES[j],style:"color:"+CGC[k]}),g=el("div",{className:"rfg"});
+    const sec=el("div",{className:"rfs"}),h=el("h3",{textContent:stagesOf({name:d.n||title})[j],style:"color:"+CGC[k]}),g=el("div",{className:"rfg"});
     L.forEach(x=>{const f=el("figure"),im=el("img",{alt:"",draggable:false,src:x.url});im.style.borderColor=CGC[k];im.onclick=()=>refZoom(x.url);f.append(im);if(x.ar)f.append(el("figcaption",{textContent:x.ar}));g.append(f)});
     sec.append(h,g);bd.append(sec);
   });
@@ -2030,7 +2033,7 @@ async function lbShow(){
   const list=LB.a.p[LB.s];if(!list.length)return lbClose();
   LB.i=Math.max(0,Math.min(LB.i,list.length-1));const ph=list[LB.i];
   $("#lb").classList.add("on");document.body.style.overflow="hidden";
-  {const ar0=areaOf(LB.a,LB.s,ph);$("#lbc").textContent=STAGES[LB.s]+(ar0?" "+ar0:"")+"  "+(LB.i+1)+" / "+list.length}lbReset();
+  {const ar0=areaOf(LB.a,LB.s,ph);$("#lbc").textContent=stagesOf(LB.a)[LB.s]+(ar0?" "+ar0:"")+"  "+(LB.i+1)+" / "+list.length}lbReset();
   $("#lbp").disabled=LB.i===0;$("#lbn").disabled=LB.i===list.length-1;
   const del=$("#lbdel");clearTimeout(del._t);delete del.dataset.arm;del.textContent="🗑";
   arm(del,async()=>{await delPhoto(LB.a,LB.s,ph);lbShow()},"Pakka? Tap again");
@@ -2720,7 +2723,7 @@ function vwTile(ph,label,arr,a,s){
   const t=el("div",{className:"vwt"+(ph?" has":"")},el("span",{className:"al",textContent:label}));
   if(!ph){t.append(el("span",{textContent:"—"}));return t}
   vwImg(t,ph);
-  t.onclick=()=>{if(t.classList.contains("bad")){vwImg(t,ph);return}vwOpen(arr,arr.indexOf(ph),x=>nameOf(a)+" — "+STAGES[s]+" "+label)};
+  t.onclick=()=>{if(t.classList.contains("bad")){vwImg(t,ph);return}vwOpen(arr,arr.indexOf(ph),x=>nameOf(a)+" — "+stagesOf(a)[s]+" "+label)};
   return t;
 }
 function vwRender(){
@@ -2749,7 +2752,7 @@ function vwRender(){
     const row=el("div",{className:"vwrow"}),n=per[ai];
     STAGES.forEach((_,s)=>{
       const sl=slots(a.p[s]),all=sl.filter(Boolean),z=el("div",{className:"vwz"+(all.length?" full":"")});z.dataset.s=s;
-      z.append(el("div",{className:"tag"},el("span",{textContent:STAGES[s]}),el("span",{textContent:Math.min(all.length,3)+"/3"})));
+      z.append(el("div",{className:"tag"},el("span",{textContent:stagesOf(a)[s]}),el("span",{textContent:Math.min(all.length,3)+"/3"})));
       const box=el("div",{className:"sl"});
       AREAS.forEach((ar,i)=>box.append(vwTile(sl[i]||null,ar,all,a,s)));
       sl.slice(3).forEach((ph,k)=>{if(ph)box.append(vwTile(ph,String(k+4),all,a,s))});
@@ -2807,5 +2810,22 @@ if("serviceWorker" in navigator&&location.protocol==="https:"){
   addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
 }
 </script>
+<style>
+#devb{position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:23;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:16px;padding:6px 11px;font:600 11.5px/1.3 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer}
+main{padding-bottom:64px}
+@media (max-width:999px){body:not(.out) #devb{bottom:calc(100px + env(safe-area-inset-bottom,0px))}body:not(.out) main{padding-bottom:calc(148px + env(safe-area-inset-bottom,0px))}body:not(.out) #toast{bottom:calc(140px + env(safe-area-inset-bottom,0px))}}
+body:has(#vwv.on) #devb{z-index:61;bottom:calc(10px + env(safe-area-inset-bottom,0px))!important}
+body:has(#vwv.on) #toast{z-index:62}
+#vwv.on{padding-bottom:70px}
+#devm{position:fixed;inset:0;z-index:98;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.55)}#devm.on{display:flex}
+#devm div{background:var(--card);color:var(--ink);border-radius:16px;padding:20px;max-width:340px;width:100%;text-align:center;overflow-wrap:anywhere}
+#devm a{display:block;margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:10px;color:inherit;text-decoration:none}
+</style>
+<button type="button" id="devb">Developer: Mohammad Asif Ali Sheikh</button>
+<div id="devm" role="dialog" aria-modal="true" aria-label="Developer contact"><div>
+<p>Developer</p><h3>Mohammad Asif Ali Sheikh</h3><p>Koi bhi problem ho to contact karein</p>
+<a href="mailto:Asifsk8013@gmail.com">✉ Asifsk8013@gmail.com</a><a href="tel:+971559808434">📞 +971 55 980 8434</a>
+<button type="button" class="ghost" id="devx">Close</button></div></div>
+<script>(()=>{const m=document.getElementById("devm");document.getElementById("devb").onclick=()=>m.classList.add("on");m.onclick=e=>{if(e.target===m||e.target.id==="devx")m.classList.remove("on")}})();</script>
 </body>
 </html>
