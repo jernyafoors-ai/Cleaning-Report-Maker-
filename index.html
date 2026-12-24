@@ -1328,6 +1328,7 @@ async function refreshRun(){
       if(!d){if(ROLE==="tl"){toast("Ye school hata diya gaya hai.");logout()}return}
       if(d.ver==null){d.ver=Date.now();await fb("PUT",`schools/${S.id}/ver`,d.ver)}
     }
+    if(_acting)return;
     S.ver=d.ver;S.own=d.own||"";S.ownn=d.ownn||"";if(S.own)OWNC[S.id]=S.own;if(!part)await rcStore(S.id,d);
     const sig=JSON.stringify(d.acts||{}),editing=cur==="setup"&&$("#v-setup").contains(document.activeElement);
     if(sig!==lastSig&&!editing){lastSig=sig;await applyActs(d);if(cur==="photos")renderPhotos();if(cur==="setup")renderSetupActs()}
@@ -1335,7 +1336,7 @@ async function refreshRun(){
   }catch(e){SYNC.rfErr=isNet(e)?"":(e.message||"error");if(ROLE==="tl"&&/^Permission/.test(e.message)){toast("Aapka access band kar diya gaya hai.",6000);logout()}}
 }
 async function syncNow(){closeMenu();await pump();await refresh();if(cur==="dash")loadDash(true);toast("Sync ho gaya ✓")}
-(function loop(){setTimeout(async()=>{try{await refresh()}catch(e){}loop()},pollDelay())})();setInterval(pump,30000);
+(function loop(){setTimeout(async()=>{_quiet++;try{await refresh()}catch(e){}finally{_quiet--}loop()},pollDelay())})();setInterval(pump,30000);
 addEventListener("online",()=>{pump();refresh().catch(()=>{});updBadge()});addEventListener("offline",()=>updBadge());
 
 /* ================= navigation + side menu ================= */
@@ -1514,10 +1515,12 @@ $("#n_go").onclick=async()=>{
 /* ================= admin: school setup ================= */
 const ft={};
 const jeq=(x,y)=>JSON.stringify(x)===JSON.stringify(y);
-function saveField(k){clearTimeout(ft[k]);ft[k]=setTimeout(async()=>{try{
+let _acting=0,_actQ=Promise.resolve();
+function quietSave(fn){_acting++;_quiet++;const p=_actQ.then(fn).finally(()=>{_acting--;_quiet--});_actQ=p.catch(()=>{});return p}
+function saveField(k){clearTimeout(ft[k]);ft[k]=setTimeout(()=>quietSave(async()=>{try{
   const val=S[k],sv=await dbGetR("schools/"+S.id+"/"+k);
   if(sv!=null&&SB[k]!==undefined&&!jeq(sv,SB[k])&&!jeq(sv,val)){S[k]=sv;SB[k]=sv;syncNote("Ye jaankari dusre admin ne badal di thi. Unki value dikh rahi hai, aapka badlav nahi lagaya.",9000);if(cur==="setup")renderSetup();return}
-  await dbPatchR("schools/"+S.id,{[k]:val});SB[k]=val;if(k==="name"||k==="fc")touchIndex(S.id)}catch(e){toast("Save nahi hua: "+e.message)}},600)}
+  await dbPatchR("schools/"+S.id,{[k]:val});SB[k]=val;if(k==="name"||k==="fc")touchIndex(S.id)}catch(e){toast("Save nahi hua: "+e.message)}}),600)}
 function fld(label,key,type,ph){const i=el("input",{type:type||"text",value:S[key]||"",placeholder:ph||""});i.oninput=()=>{S[key]=i.value;saveField(key)};return el("label",{},label,i)}
 function renderSetup(){
   const v=$("#v-setup");v.innerHTML="";if(!S)return;
@@ -1558,20 +1561,20 @@ async function saveActName(a,inp){
   }catch(e){}
 }
 function renderSetupActs(){
-  const box=$("#sa");if(!box)return;box.innerHTML="";
+  const box=$("#sa");if(!box)return;const y=window.scrollY;requestAnimationFrame(()=>window.scrollTo(0,y));box.style.minHeight=box.offsetHeight+"px";requestAnimationFrame(()=>box.style.minHeight="");box.innerHTML="";
   box.append(el("h2",{textContent:"Activities (is school ke liye)"}));
   acts.forEach((a,i)=>{
-    const inp=el("input",{type:"text",value:a.name});inp.oninput=()=>{a.name=inp.value;clearTimeout(inp._t);inp._t=setTimeout(()=>saveActName(a,inp),600)};
+    const inp=el("input",{type:"text",value:a.name});inp.oninput=()=>{a.name=inp.value;clearTimeout(inp._t);inp._t=setTimeout(()=>quietSave(()=>saveActName(a,inp)),600)};
     const up=el("button",{className:"ghost",type:"button",textContent:"↑"}),dn=el("button",{className:"ghost",type:"button",textContent:"↓"}),x=el("button",{className:"ghost bad",type:"button",textContent:"✕"});
     up.disabled=i===0;dn.disabled=i===acts.length-1;
-    up.onclick=()=>moveAct(i,-1);dn.onclick=()=>moveAct(i,1);arm(x,()=>delAct(a),"Delete?");
+    up.onclick=()=>moveAct(i,-1);dn.onclick=()=>moveAct(i,1);arm(x,()=>quietSave(()=>delAct(a)),"Delete?");
     box.append(el("div",{className:"arow"},inp,up,dn,x));
   });
   const ni=el("input",{type:"text",placeholder:"Nayi activity ka naam"}),ab=el("button",{className:"go",type:"button",textContent:"+ Add"});
-  ab.onclick=()=>{if(ni.value.trim())addAct(ni.value.trim())};ni.onkeydown=e=>{if(e.key==="Enter")ab.click()};
+  ab.onclick=()=>{if(ni.value.trim())quietSave(()=>addAct(ni.value.trim()))};ni.onkeydown=e=>{if(e.key==="Enter")ab.click()};
   box.append(el("div",{className:"arow"},ni,ab));
   const have=new Set(acts.map(a=>a.name.trim().toLowerCase())),ch=el("div",{className:"chips"});
-  CATALOG.filter(n=>!have.has(n.toLowerCase())).forEach(n=>{const b=el("button",{className:"ghost",type:"button",textContent:"+ "+n});b.onclick=()=>addAct(n);ch.append(b)});
+  CATALOG.filter(n=>!have.has(n.toLowerCase())).forEach(n=>{const b=el("button",{className:"ghost",type:"button",textContent:"+ "+n});b.onclick=()=>quietSave(()=>addAct(n));ch.append(b)});
   if(ch.children.length)box.append(el("p",{className:"note",textContent:"Jaldi add karo:"}),ch);
 }
 async function addAct(name){
@@ -1581,7 +1584,8 @@ async function addAct(name){
 async function moveAct(i,d){
   const a=acts[i],b=acts[i+d];if(!b)return;[a.ord,b.ord]=[b.ord,a.ord];if(a.ord===b.ord)b.ord+=d>0?-1:1;
   acts.sort((x,y)=>x.ord-y.ord);renderSetupActs();
-  try{await dbPatchR(`schools/${S.id}/acts/${a.id}`,{ord:a.ord});await dbPatchR(`schools/${S.id}/acts/${b.id}`,{ord:b.ord})}catch(e){toast("Order save nahi hua")}
+  const sid=S.id,ao=a.ord,bo=b.ord;
+  try{await quietSave(async()=>{await dbPatchR(`schools/${sid}/acts/${a.id}`,{ord:ao});await dbPatchR(`schools/${sid}/acts/${b.id}`,{ord:bo})})}catch(e){toast("Order save nahi hua")}
 }
 async function delAct(a){
   try{
