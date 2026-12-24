@@ -2369,7 +2369,7 @@ function busy(d){
 /* background photo work (queue upload, trash, photo download) runs without the Loading popup */
 (()=>{const q=f=>function(){_quiet++;let r;try{r=f.apply(this,arguments)}catch(e){_quiet--;throw e}
   return (r&&r.finally)?r.finally(()=>{_quiet--}):(_quiet--,r)};
-  try{pumpRun=q(pumpRun)}catch(e){}try{pumpTrash=q(pumpTrash)}catch(e){}try{phLoad=q(phLoad)}catch(e){}})();
+  try{pumpRun=q(pumpRun)}catch(e){}try{pumpTrash=q(pumpTrash)}catch(e){}try{phLoad=q(phLoad)}catch(e){}try{bumpFlush=q(bumpFlush)}catch(e){}try{touchIndex=q(touchIndex)}catch(e){}try{refreshRun=q(refreshRun)}catch(e){}try{reportUsage=q(reportUsage)}catch(e){}})();
 /* ================= install-friendly bio ask ================= */
 function bioAsk(){if(!BIO_OK||bioOn()||LS.get("bioask")||!((S&&S.code)||CUR_CODE))return;$("#bq").classList.add("on")}
 $("#bqy").onclick=async()=>{$("#bq").classList.remove("on");LS.set("bioask",1);await bioToggle()};
@@ -2821,6 +2821,7 @@ main{padding-bottom:64px}
 body:has(#vwv.on) #devb{z-index:61;bottom:calc(10px + env(safe-area-inset-bottom,0px))!important}
 body:has(#vwv.on) #toast{z-index:62}
 #vwv.on{padding-bottom:70px}
+@media (min-width:1000px){body:not(.out) #devb{z-index:31}body:not(.out) .drawer{padding-bottom:60px}}
 #devm{position:fixed;inset:0;z-index:98;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.55)}#devm.on{display:flex}
 #devm div{background:var(--card);color:var(--ink);border-radius:16px;padding:20px;max-width:340px;width:100%;text-align:center;overflow-wrap:anywhere}
 #devm a{display:block;margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:10px;color:inherit;text-decoration:none}
