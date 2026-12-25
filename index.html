@@ -1365,9 +1365,9 @@ function renderMenu(){
   if(ROLE==="admin"){
     mh("Schools");mi("🏫  All schools","dash");mi("➕  New school","new");
     if(S){mh(S.name||"School");mi("📷  Photos","photos");mi("👁  Report preview","prev");mi("🔗  Share progress","share");mi("⚙  School setup","setup")}
-    mh("System");mi("🧩  Guide examples","examples");mi("📖  Reference library",null,()=>{closeMenu();refLibOpen()});if(ISDEV)mi("🔗  Shared links","shares");if(ISDEV||PERM.status)mi("🟢  Live status","status");if(ISDEV)mi("📥  Download access","dl");if(ISDEV||PERM.logos)mi("🖼  Logos","logos");
+    mi("🏫  Readiness Report",null,()=>{closeMenu();rdOpen()});mh("System");mi("🧩  Guide examples","examples");mi("📖  Reference library",null,()=>{closeMenu();refLibOpen()});if(ISDEV)mi("🔗  Shared links","shares");if(ISDEV||PERM.status)mi("🟢  Live status","status");if(ISDEV)mi("📥  Download access","dl");if(ISDEV||PERM.logos)mi("🖼  Logos","logos");
     if(ISDEV){mi("👥  Admins","admins");mi("🔌  Connection & Account","sys")}else mi("🔑  My account","sys");
-  }else if(ROLE==="tl"){mh(S?S.name:"My school");mi("📷  Photos","photos");mi("📖  Reference / Examples",null,()=>{closeMenu();refLibOpen()});mi("🔗  Share progress","share");mi("📖  Photo guide",null,()=>{closeMenu();guide(null,null,null)});if(BIO_OK)mi(bioOn()?"🔓  Fingerprint / face unlock band karo":"🔐  Fingerprint / face unlock chalu karo",null,()=>{closeMenu();bioToggle()})}
+  }else if(ROLE==="tl"){mh(S?S.name:"My school");mi("📷  Photos","photos");mi("🏫  Readiness Report",null,()=>{closeMenu();rdOpen()});mi("📖  Reference / Examples",null,()=>{closeMenu();refLibOpen()});mi("🔗  Share progress","share");mi("📖  Photo guide",null,()=>{closeMenu();guide(null,null,null)});if(BIO_OK)mi(bioOn()?"🔓  Fingerprint / face unlock band karo":"🔐  Fingerprint / face unlock chalu karo",null,()=>{closeMenu();bioToggle()})}
   mh("");mi("↻  Sync now",null,syncNow);mi("⎋  Logout",null,logout);
 }
 
@@ -1445,7 +1445,7 @@ async function tlLogin(code){
 $("#tlb").onclick=()=>tlLogin();
 function wipeMem(){try{urlMem.clear();phInflight.clear();phFail.clear();OPM.clear();SB={};IDX={};IDXT=0;SYNC.dl=0;SYNC.local=false;SYNC.rfErr="";lastErr="";CUR_CODE=""}catch(e){}}
 async function logout(){try{await Promise.race([beat(true),new Promise(r=>setTimeout(r,1500))])}catch(e){}
-  try{await Promise.race([revokeGrants(),new Promise(r=>setTimeout(r,2500))])}catch(e){}ROLE=null;ISDEV=false;PERM={};AID=null;S=null;acts=[];wipeMem();signOutLocal();closeMenu();go("login")}
+  try{await Promise.race([revokeGrants(),new Promise(r=>setTimeout(r,2500))])}catch(e){}ROLE=null;ISDEV=false;PERM={};AID=null;S=null;acts=[];document.getElementById("rdv").classList.remove("on");wipeMem();signOutLocal();closeMenu();go("login")}
 function joinLink(){return location.origin+location.pathname+"#cfg="+btoa(JSON.stringify({f:CFG.fb,a:CFG.ak,s:CFG.sc,k:CFG.key,i:CFG.idt,t:CFG.tok,m:"tl"}))}
 
 /* ================= admin: dashboard + new school ================= */
@@ -2812,6 +2812,102 @@ if("serviceWorker" in navigator&&location.protocol==="https:"){
   /* new version installed -> reload once (only when no photo is being processed/uploaded) so the update shows on the very next open */
   navigator.serviceWorker.addEventListener("controllerchange",()=>{if(!hadSW)return;const go=()=>{if(typeof pumping!=="undefined"&&pumping||typeof _quiet!=="undefined"&&_quiet>0)return setTimeout(go,3000);if(sessionStorage.getItem("swr"))return;try{sessionStorage.setItem("swr","1")}catch(e){}location.reload()};go()});
   addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+}
+</script>
+<style>
+#rdv{position:fixed;inset:0;z-index:40;display:none;overflow:auto;background:var(--card);color:var(--ink);padding:12px 12px 80px}#rdv.on{display:block}
+#rdv>*{max-width:640px;margin:8px auto;display:block}#rdv input,#rdv select{width:100%;box-sizing:border-box}
+#rdv .rr{display:flex;gap:6px}#rdv .rc{border:1px solid var(--line);border-radius:12px;padding:10px}#rdv img{width:100%;border-radius:8px;margin:6px 0}
+body:has(#rdv.on) #devb{z-index:41}
+</style>
+<div id="rdv"></div>
+<script>
+const RDA=["Building Front (cover photo)","Reception","Car Parking","Admin Office","Corridor","Sports Hall","Staff Room","Office","Science Lab","Meeting Room","Library","Classroom","Counsellor Room","Washroom","Canteen"];
+const rdBox=()=>document.getElementById("rdv"),rdId=()=>"r"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+function rdBtn(t,fn,c){const b=el("button",{type:"button",className:c||"ghost",textContent:t});b.onclick=fn;return b}
+function rdHead(t){const v=rdBox();v.innerHTML="";v.classList.add("on");v.append(rdBtn("← Back",()=>v.classList.remove("on")),el("h3",{textContent:t}));return v}
+async function rdOpen(){
+  if(ROLE==="tl")return rdShow(S.id);
+  const v=rdHead("Readiness Report"),n=el("p",{textContent:"Schools load ho rahe hain…"});v.append(n);
+  try{await ensureIdx(true);
+    let list=Object.entries(IDX).filter(([_,x])=>x);
+    if(!ISDEV){const own=await Promise.all(list.map(([k])=>dbGetR("schools/"+k+"/own")));list=list.filter((_,i)=>own[i]===AUTH.uid)}
+    list.sort((a,b)=>String(a[1].name).localeCompare(String(b[1].name)));
+    const s=el("select");s.append(el("option",{value:"",textContent:"— School select karein —"}));
+    list.forEach(([k,x])=>s.append(el("option",{value:k,textContent:x.name+" — "+(x.on||"Admin nahi")})));
+    s.onchange=()=>{if(s.value)rdShow(s.value)};
+    n.textContent=list.length?"School (Admin ka naam):":"Aapke naam par koi school nahi hai.";v.append(s);
+  }catch(e){n.textContent="Load nahi hua: "+e.message}
+}
+async function rdShow(sid){
+  let d,x=IDX[sid]||{};
+  try{d=await dbGetR("schools/"+sid+"/rd")}catch(e){return toast("Internet check karein: "+e.message)}
+  if(ROLE!=="tl")return rdEdit(sid,d,x);
+  rdPhotos(sid,d);
+}
+function rdEdit(sid,d,x){
+  const v=rdHead((x.name||"School")+" — "+(x.on||"Admin nahi"));
+  const f=(label,val)=>{const i=el("input",{value:val||""});v.append(el("label",{textContent:label}),i);return i};
+  const t=f("Report title",d?d.title:"School Readiness Report-"+new Date().getFullYear()),rg=f("Region",d?d.region:"Abu Dhabi Region"),
+    nm=f("School name",d?d.school:x.name),fc=f("Finance code",d?d.fc:x.fc),ct=f("Contract",d?d.contract:"TFM 32");
+  v.append(el("h4",{textContent:"Kis area ki photo chahiye (pehla = cover)"}));
+  const box=el("div");v.append(box);
+  const areas=d&&d.areas?d.areas.map(a=>({...a})):RDA.map(name=>({id:rdId(),name}));
+  const draw=()=>{box.innerHTML="";areas.forEach((a,i)=>{const r=el("div",{className:"rr"}),n=el("input",{value:a.name,placeholder:"Area ka naam"});n.oninput=()=>a.name=n.value;
+    r.append(n,rdBtn("↑",()=>{if(i){areas.splice(i-1,0,...areas.splice(i,1));draw()}}),rdBtn("↓",()=>{if(i<areas.length-1){areas.splice(i+1,0,...areas.splice(i,1));draw()}}),rdBtn("✕",()=>{areas.splice(i,1);draw()}));box.append(r)})};
+  draw();
+  v.append(rdBtn("+ Area add karein",()=>{areas.push({id:rdId(),name:""});draw()}),rdBtn(d?"Save changes":"Create Readiness Report",async()=>{
+    const list=areas.filter(a=>a.name.trim()).map(a=>({id:a.id,name:a.name.trim()}));
+    if(!list.length)return toast("Kam se kam ek area likhein");
+    const data={title:t.value,region:rg.value,school:nm.value,fc:fc.value,contract:ct.value,areas:list};
+    try{await dbPatchR("schools/"+sid+"/rd",data);toast("Save ho gaya ✓");rdEdit(sid,{...d,...data},x)}catch(e){toast("Save nahi hua: "+e.message)}
+  },"go"));
+  if(d&&d.areas)v.append(rdBtn("📷 Photos / Download",async()=>rdPhotos(sid,await dbGetR("schools/"+sid+"/rd"))));
+}
+function rdPhotos(sid,d){
+  const v=rdHead("Readiness Report");
+  if(!d||!d.areas)return v.append(el("p",{textContent:"Admin ne abhi is school ki Readiness Report nahi banayi."}));
+  d.ph=d.ph||{};
+  const count=el("p"),upd=()=>count.textContent=d.school+" — "+d.areas.filter(a=>d.ph[a.id]).length+" / "+d.areas.length+" photos";
+  v.append(count);upd();
+  d.areas.forEach((a,i)=>{
+    const c=el("div",{className:"rc"}),img=el("img",{alt:a.name}),inp=el("input",{type:"file",accept:"image/*"});
+    const show=()=>{const p=d.ph[a.id];img.style.display=p?"block":"none";if(p)img.src=p.url};
+    inp.onchange=async()=>{const file=inp.files[0];if(!file)return;toast("Uploading…");
+      try{const p=await shrink(file,1400),o={url:p.url};await quietSave(()=>dbPutR("schools/"+sid+"/rd/ph/"+a.id,o));d.ph[a.id]=o;show();upd();toast("Photo save ✓")}catch(e){toast("Photo save nahi hui: "+e.message)}};
+    c.append(el("b",{textContent:(i+1)+". "+a.name}),img,inp);show();v.append(c)});
+  v.append(rdBtn("⬇ Word download",()=>rdDown(d,"docx"),"go"),rdBtn("⬇ PDF download",()=>rdDown(d,"pdf"),"go"));
+}
+// centre-crop to the template's photo box so pictures are never stretched
+async function rdCrop(url,w,h){const i=new Image();i.src=url;await i.decode();const c=el("canvas");c.width=1400;c.height=Math.round(1400*h/w);
+  const k=Math.max(c.width/i.width,c.height/i.height);c.getContext("2d").drawImage(i,(c.width-i.width*k)/2,(c.height-i.height*k)/2,i.width*k,i.height*k);return c.toDataURL("image/jpeg",.85)}
+async function rdDown(d,kind){
+  const have=d.areas.filter(a=>d.ph[a.id]);
+  if(!have.length)return toast("Pehle photo daalein");
+  if(have.length<d.areas.length)toast((d.areas.length-have.length)+" photo baaki hain, unke bina report ban rahi hai");
+  try{
+    const cov=d.ph[d.areas[0].id]?await rdCrop(d.ph[d.areas[0].id].url,661,752):null;
+    const rest=[];for(const a of have)if(a!==d.areas[0])rest.push(await rdCrop(d.ph[a.id].url,661,492));
+    const head=[[d.title,28,"E36C0A",1],["(Pictures)",16,"E36C0A",1],[d.region,26,"000000",1],[d.school,22,"000000",0]];
+    let blob;
+    if(kind==="docx"){
+      const X=window.docx,par=(kids,o)=>new X.Paragraph({alignment:"center",children:kids,...o});
+      const pic=(u,h)=>new X.ImageRun({type:"jpg",data:Uint8Array.from(atob(u.split(",")[1]),c=>c.charCodeAt(0)),transformation:{width:661,height:h}});
+      const kids=head.map(([t,s,color,b])=>par([new X.TextRun({text:t,size:s*2,color,bold:!!b,font:"Calibri"})]));
+      if(cov)kids.push(par([pic(cov,752)],{spacing:{before:200}}));
+      rest.forEach((u,i)=>kids.push(par([pic(u,492)],{pageBreakBefore:i%2===0,spacing:{after:i%2?0:150}})));
+      blob=await X.Packer.toBlob(new X.Document({sections:[{properties:{page:{size:{width:11906,height:16838},margin:{top:720,bottom:720,left:720,right:720}}},children:kids}]}));
+    }else{
+      if(!window.jspdf)await new Promise((res,rej)=>document.head.append(el("script",{src:"https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",onload:res,onerror:rej})));
+      const P=new window.jspdf.jsPDF({unit:"mm",format:"a4"});let y=20;
+      // text is drawn on a canvas so Arabic names print correctly too
+      for(const [t,s,color,b] of head){const c=el("canvas");c.width=1800;c.height=150;const g=c.getContext("2d");g.font=(b?"bold ":"")+Math.round(s*3.5)+"px Calibri,Arial";g.fillStyle="#"+color;g.textAlign="center";g.textBaseline="middle";g.fillText(t,900,75,1780);P.addImage(c.toDataURL("image/png"),"PNG",15,y-7,180,15);y+=s*.5+2}
+      if(cov)P.addImage(cov,"JPEG",17.5,y,175,199);
+      rest.forEach((u,i)=>{if(i%2===0)P.addPage();P.addImage(u,"JPEG",17.5,i%2?150:15,175,130)});
+      blob=P.output("blob");
+    }
+    const a=el("a",{href:URL.createObjectURL(blob),download:(d.school||"School").replace(/[^\p{L}\p{N}]+/gu,"_")+"_Readiness_Report."+kind});document.body.append(a);a.click();a.remove();
+  }catch(e){toast("Report nahi bani: "+e.message)}
 }
 </script>
 <style>
