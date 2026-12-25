@@ -2832,7 +2832,7 @@ function rdBtn(t,fn,c){const b=el("button",{type:"button",className:c||"ghost",t
 let rdTimer=null;
 function rdClose(){clearInterval(rdTimer);rdBox().classList.remove("on")}
 {const g0=go;go=x=>{rdClose();g0(x)}}
-function rdHead(t){clearInterval(rdTimer);const v=rdBox();v.scrollTop=0;v.innerHTML="";v.classList.add("on");v.append(rdBtn("← Back",rdClose),el("h3",{textContent:t}));return v}
+function rdHead(t){clearInterval(rdTimer);const v=rdBox();v.scrollTop=0;v.innerHTML="";v.classList.add("on");v.append(rdBtn("← Back",()=>ROLE==="admin"&&t!=="Readiness Report"?rdOpen():rdClose()),el("h3",{textContent:t}));return v}
 async function rdOpen(){
   if(ROLE==="tl")return rdShow(S.id);
   const v=rdHead("Readiness Report"),n=el("p",{textContent:"Schools load ho rahe hain…"});v.append(n);
@@ -2840,10 +2840,22 @@ async function rdOpen(){
     let list=Object.entries(IDX).filter(([_,x])=>x);
     if(!ISDEV){const own=await Promise.all(list.map(([k])=>dbGetR("schools/"+k+"/own")));list=list.filter((_,i)=>own[i]===AUTH.uid)}
     list.sort((a,b)=>String(a[1].name).localeCompare(String(b[1].name)));
+    // one small read per school: only names and photo references, no images
+    const reps=await Promise.all(list.map(([k])=>dbGetR("schools/"+k+"/rd")));
+    const cards=el("div",{className:"grid"});let made=0;
+    list.forEach(([k,x],i)=>{const d=reps[i];if(!d||!d.areas)return;made++;
+      const total=d.areas.length,done=d.areas.filter(a=>d.ph&&d.ph[a.id]).length,c=el("div",{className:"rc"});
+      const bar=el("progress",{max:total,value:done,style:"width:100%"});
+      c.append(el("b",{textContent:d.school||x.name}),el("div",{textContent:"👤 Report banayi: "+(d.by||x.on||"—")}),el("div",{textContent:"🏫 School admin: "+(x.on||"—")}),
+        el("div",{textContent:"📷 Total: "+total+"  •  ✅ Upload: "+done+"  •  ⏳ Pending: "+(total-done)}),bar,
+        el("div",{textContent:done===total?"✅ Report ready hai":"Photos baaki hain"}),
+        rdBtn("Open",()=>rdShow(k),"go"),rdBtn("👁 Preview",()=>rdPrev(k,d)));
+      cards.append(c)});
+    v.append(el("h4",{textContent:"Bani hui Readiness Reports ("+made+")"}),made?cards:el("p",{textContent:"Abhi koi report nahi bani."}),el("h4",{textContent:"Nayi report banayein"}));
     const s=el("select");s.append(el("option",{value:"",textContent:"— School select karein —"}));
-    list.forEach(([k,x])=>s.append(el("option",{value:k,textContent:x.name+" — "+(x.on||"Admin nahi")})));
+    list.forEach(([k,x])=>s.append(el("option",{value:k,textContent:(reps[list.findIndex(e=>e[0]===k)]?.areas?"✅ ":"")+x.name+" — "+(x.on||"Admin nahi")})));
     s.onchange=()=>{if(s.value)rdShow(s.value)};
-    n.textContent=list.length?"School (Admin ka naam):":"Aapke naam par koi school nahi hai.";v.append(s);
+    n.textContent=list.length?"School (Admin ka naam):":"Aapke naam par koi school nahi hai.";v.append(n,s);
   }catch(e){n.textContent="Load nahi hua: "+e.message}
 }
 async function rdShow(sid){
@@ -2866,7 +2878,7 @@ function rdEdit(sid,d,x){
   v.append(rdBtn("+ Area add karein",()=>{areas.push({id:rdId(),name:""});draw()}),rdBtn(d?"Save changes":"Create Readiness Report",async()=>{
     const list=areas.filter(a=>a.name.trim()).map(a=>({id:a.id,name:a.name.trim()}));
     if(!list.length)return toast("Kam se kam ek area likhein");
-    const data={title:t.value,region:rg.value,school:nm.value,fc:fc.value,contract:ct.value,areas:list};
+    const data={title:t.value,region:rg.value,school:nm.value,fc:fc.value,contract:ct.value,areas:list,by:d?.by||myName()};
     try{await dbPatchR("schools/"+sid+"/rd",data);toast("Save ho gaya ✓");rdEdit(sid,{...d,...data},x)}catch(e){toast("Save nahi hua: "+e.message)}
   },"go"));
   if(d&&d.areas){const go2=async f=>f(sid,await dbGetR("schools/"+sid+"/rd"));v.append(rdBtn("👁 Live report preview / Download",()=>go2(rdPrev),"go"),rdBtn("📷 Photos",()=>go2(rdPhotos)))}
