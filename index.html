@@ -2815,17 +2815,24 @@ if("serviceWorker" in navigator&&location.protocol==="https:"){
 }
 </script>
 <style>
-#rdv{position:fixed;inset:0;z-index:40;display:none;overflow:auto;background:var(--card);color:var(--ink);padding:12px 12px 80px}#rdv.on{display:block}
-#rdv>*{max-width:640px;margin:8px auto;display:block}#rdv input,#rdv select{width:100%;box-sizing:border-box}
-#rdv .rr{display:flex;gap:6px}#rdv .rc{border:1px solid var(--line);border-radius:12px;padding:10px}#rdv img{width:100%;border-radius:8px;margin:6px 0}
-body:has(#rdv.on) #devb{z-index:41}
+#rdv{position:fixed;inset:0;z-index:25;display:none;overflow:auto;background:var(--card);color:var(--ink);padding:12px 12px 80px}#rdv.on{display:block}
+#rdv>*{max-width:1100px;margin:8px auto;display:block}#rdv input,#rdv select{width:100%;box-sizing:border-box}
+#rdv>button{width:fit-content;margin-left:max(0px,calc(50% - 550px))}
+#rdv .rr{display:flex;gap:6px;margin:4px 0}#rdv .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+#rdv .rc{border:1px solid var(--line);border-radius:12px;padding:10px}#rdv .rc img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;margin:6px 0}
+.pgr{margin:12px auto!important;background:#fff;color:#000;max-width:640px!important;aspect-ratio:210/297;box-sizing:border-box;padding:6% 6%;box-shadow:0 2px 14px rgba(0,0,0,.3);text-align:center;font-family:Calibri,Arial,sans-serif;container-type:inline-size;overflow:hidden}
+.pgr div{font-size:3cqw;line-height:1.3}.pgr .ph{width:100%;aspect-ratio:661/492;object-fit:cover;display:flex;align-items:center;justify-content:center;margin-bottom:2%;background:#eee;color:#777}.pgr .cv{aspect-ratio:661/752;margin-top:2%}
+@media (min-width:1000px){body:not(.out) #rdv{left:280px;padding-left:24px;padding-right:24px}[dir=rtl] body:not(.out) #rdv{left:0;right:280px}}
 </style>
 <div id="rdv"></div>
 <script>
 const RDA=["Building Front (cover photo)","Reception","Car Parking","Admin Office","Corridor","Sports Hall","Staff Room","Office","Science Lab","Meeting Room","Library","Classroom","Counsellor Room","Washroom","Canteen"];
 const rdBox=()=>document.getElementById("rdv"),rdId=()=>"r"+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
 function rdBtn(t,fn,c){const b=el("button",{type:"button",className:c||"ghost",textContent:t});b.onclick=fn;return b}
-function rdHead(t){const v=rdBox();v.innerHTML="";v.classList.add("on");v.append(rdBtn("← Back",()=>v.classList.remove("on")),el("h3",{textContent:t}));return v}
+let rdTimer=null;
+function rdClose(){clearInterval(rdTimer);rdBox().classList.remove("on")}
+{const g0=go;go=x=>{rdClose();g0(x)}}
+function rdHead(t){clearInterval(rdTimer);const v=rdBox();v.scrollTop=0;v.innerHTML="";v.classList.add("on");v.append(rdBtn("← Back",rdClose),el("h3",{textContent:t}));return v}
 async function rdOpen(){
   if(ROLE==="tl")return rdShow(S.id);
   const v=rdHead("Readiness Report"),n=el("p",{textContent:"Schools load ho rahe hain…"});v.append(n);
@@ -2862,26 +2869,59 @@ function rdEdit(sid,d,x){
     const data={title:t.value,region:rg.value,school:nm.value,fc:fc.value,contract:ct.value,areas:list};
     try{await dbPatchR("schools/"+sid+"/rd",data);toast("Save ho gaya ✓");rdEdit(sid,{...d,...data},x)}catch(e){toast("Save nahi hua: "+e.message)}
   },"go"));
-  if(d&&d.areas)v.append(rdBtn("📷 Photos / Download",async()=>rdPhotos(sid,await dbGetR("schools/"+sid+"/rd"))));
+  if(d&&d.areas){const go2=async f=>f(sid,await dbGetR("schools/"+sid+"/rd"));v.append(rdBtn("👁 Live report preview / Download",()=>go2(rdPrev),"go"),rdBtn("📷 Photos",()=>go2(rdPhotos)))}
+}
+// photos live in the same Drive storage as Deep Cleaning (900px); the database keeps only a short reference
+const rdKey=(sid,aid)=>"rd_"+sid+"_"+aid;
+const rdUrl=async(sid,aid,p)=>p.url||await phLoad({id:rdKey(sid,aid),d:p.d});
+async function rdUpload(sid,d,a,file){
+  const g=await shrink(file),r=await sc({action:"upload",sid,school:d.school,name:rdKey(sid,a.id)+".jpg",data:g.url.split(",")[1]});
+  if(!r||!r.id)throw new Error("Drive upload nahi hua");
+  const o={d:r.id,t:Date.now(),w:g.w,h:g.h},old=d.ph[a.id];
+  try{await quietSave(()=>dbPutR("schools/"+sid+"/rd/ph/"+a.id,o))}catch(e){trashLater(r.id);throw e}
+  await phPut(rdKey(sid,a.id),g.url,o);d.ph[a.id]=o;if(old&&old.d)trashLater(old.d);
 }
 function rdPhotos(sid,d){
-  const v=rdHead("Readiness Report");
+  const v=rdHead("Readiness Report — Photos");
   if(!d||!d.areas)return v.append(el("p",{textContent:"Admin ne abhi is school ki Readiness Report nahi banayi."}));
   d.ph=d.ph||{};
-  const count=el("p"),upd=()=>count.textContent=d.school+" — "+d.areas.filter(a=>d.ph[a.id]).length+" / "+d.areas.length+" photos";
-  v.append(count);upd();
+  const count=el("p"),upd=()=>count.textContent=d.school+" — "+d.areas.filter(a=>d.ph[a.id]).length+" / "+d.areas.length+" photos attached",grid=el("div",{className:"grid"});
+  v.append(rdBtn("👁 Live report preview",()=>rdPrev(sid,d),"go"),count,grid);upd();
   d.areas.forEach((a,i)=>{
-    const c=el("div",{className:"rc"}),img=el("img",{alt:a.name}),inp=el("input",{type:"file",accept:"image/*"});
-    const show=()=>{const p=d.ph[a.id];img.style.display=p?"block":"none";if(p)img.src=p.url};
-    inp.onchange=async()=>{const file=inp.files[0];if(!file)return;toast("Uploading…");
-      try{const p=await shrink(file,1400),o={url:p.url};await quietSave(()=>dbPutR("schools/"+sid+"/rd/ph/"+a.id,o));d.ph[a.id]=o;show();upd();toast("Photo save ✓")}catch(e){toast("Photo save nahi hui: "+e.message)}};
-    c.append(el("b",{textContent:(i+1)+". "+a.name}),img,inp);show();v.append(c)});
-  v.append(rdBtn("⬇ Word download",()=>rdDown(d,"docx"),"go"),rdBtn("⬇ PDF download",()=>rdDown(d,"pdf"),"go"));
+    const c=el("div",{className:"rc"}),img=el("img",{alt:a.name}),st=el("div"),inp=el("input",{type:"file",accept:"image/*"});
+    const show=async()=>{const p=d.ph[a.id];img.style.display=p?"block":"none";st.textContent=p?"✅ Photo attached":"⬜ Photo baaki hai";if(p)try{img.src=await rdUrl(sid,a.id,p)}catch(e){st.textContent="✅ Attached (photo load nahi hui)"}};
+    inp.onchange=async()=>{const file=inp.files[0];if(!file)return;inp.disabled=true;st.textContent="⏳ Upload ho rahi hai…";
+      try{await rdUpload(sid,d,a,file);toast("Photo save ✓")}catch(e){toast("Photo save nahi hui: "+e.message,8000)}
+      inp.disabled=false;inp.value="";await show();upd()};
+    c.append(el("b",{textContent:(i+1)+". "+a.name}),img,st,inp);grid.append(c);show()});
+}
+function rdPrev(sid,d){
+  const v=rdHead("Readiness Report — Live preview");
+  if(!d||!d.areas)return v.append(el("p",{textContent:"Admin ne abhi is school ki Readiness Report nahi banayi."}));
+  const status=el("p"),bar=el("div"),pages=el("div");v.append(status,bar,pages);
+  bar.append(rdBtn("📷 Photos",()=>rdPhotos(sid,d)));
+  // only admin and developer can download
+  if(ROLE==="admin")bar.append(rdBtn("⬇ Word download",()=>rdDown(sid,d,"docx"),"go"),rdBtn("⬇ PDF download",()=>rdDown(sid,d,"pdf"),"go"));
+  let sig="";
+  const draw=()=>{d.ph=d.ph||{};const now=JSON.stringify(d);
+    status.textContent=d.areas.filter(a=>d.ph[a.id]).length+" / "+d.areas.length+" photos attached • Live";
+    if(now===sig)return;sig=now;pages.innerHTML="";
+    const slot=(a,cls)=>{const p=d.ph[a.id];if(!p)return el("div",{className:cls,textContent:a.name+" — photo baaki hai"});
+      const img=el("img",{className:cls,alt:a.name,title:a.name});rdUrl(sid,a.id,p).then(u=>img.src=u).catch(()=>{img.alt=a.name+" — load nahi hui";sig=""});return img};
+    const page=()=>{const x=el("div",{className:"pgr"});pages.append(x);return x};
+    const first=page();
+    [[d.title,5,"#E36C0A",700],["(Pictures)",2.8,"#E36C0A",700],[d.region,4.6,"#000",700],[d.school,3.8,"#000",400]].forEach(([t,sz,col,w])=>first.append(el("div",{textContent:t,style:`font-size:${sz}cqw;color:${col};font-weight:${w}`})));
+    first.append(slot(d.areas[0],"ph cv"));
+    let x;d.areas.slice(1).forEach((a,i)=>{if(i%2===0)x=page();x.append(slot(a,"ph"))})};
+  draw();
+  rdTimer=setInterval(async()=>{if(document.hidden)return;_quiet++;try{const n=await dbGetR("schools/"+sid+"/rd");if(n&&n.areas){d=n;draw()}}catch(e){}finally{_quiet--}},15000);
 }
 // centre-crop to the template's photo box so pictures are never stretched
 async function rdCrop(url,w,h){const i=new Image();i.src=url;await i.decode();const c=el("canvas");c.width=1400;c.height=Math.round(1400*h/w);
   const k=Math.max(c.width/i.width,c.height/i.height);c.getContext("2d").drawImage(i,(c.width-i.width*k)/2,(c.height-i.height*k)/2,i.width*k,i.height*k);return c.toDataURL("image/jpeg",.85)}
-async function rdDown(d,kind){
+async function rdDown(sid,src,kind){
+  const d={...src,ph:{}};
+  try{const n=await dbGetR("schools/"+sid+"/rd");Object.assign(d,n,{ph:{}});for(const a of d.areas){const p=n.ph&&n.ph[a.id];if(p)d.ph[a.id]={url:await rdUrl(sid,a.id,p)}}}catch(e){return toast("Photo load nahi hui, internet check karein: "+e.message)}
   const have=d.areas.filter(a=>d.ph[a.id]);
   if(!have.length)return toast("Pehle photo daalein");
   if(have.length<d.areas.length)toast((d.areas.length-have.length)+" photo baaki hain, unke bina report ban rahi hai");
