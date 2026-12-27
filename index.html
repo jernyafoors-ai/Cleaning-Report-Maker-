@@ -2851,6 +2851,14 @@ async function rdOpen(){
         el("div",{textContent:"📷 Total: "+total+"  •  ✅ Upload: "+done+"  •  ⏳ Pending: "+(total-done)}),bar,
         el("div",{textContent:done===total?"✅ Report ready hai":"Photos baaki hain"}),
         rdBtn("Open",()=>rdShow(k),"go"),rdBtn("👁 Preview",()=>rdPrev(k,d)));
+      // developer only: remove a report created by mistake (Deep Cleaning data is not touched)
+      if(ISDEV){const del=el("button",{type:"button",className:"ghost",textContent:"🗑 Poori report delete"});
+        arm(del,async()=>{if(!ISDEV)return;del.disabled=true;del.textContent="⏳ Delete ho rahi hai…";
+          try{const cur=await dbGetR("schools/"+k+"/rd");await quietSave(()=>dbDelR("schools/"+k+"/rd"));
+            for(const [aid,o] of Object.entries(cur?.ph||{})){try{await ldel("photos",rdKey(k,aid))}catch(e){}if(o&&o.d)trashLater(o.d)}
+            toast("Readiness Report delete ho gayi ✓");rdOpen()}
+          catch(e){del.disabled=false;del.textContent="🗑 Poori report delete";toast("Delete nahi hui: "+e.message,8000)}},"Pakka? Photos bhi hatengi");
+        c.append(del)}
       cards.append(c)});
     v.append(el("h4",{textContent:"Bani hui Readiness Reports ("+made+")"}),made?cards:el("p",{textContent:"Abhi koi report nahi bani."}),el("h4",{textContent:"Nayi report banayein"}));
     const s=el("select");s.append(el("option",{value:"",textContent:"— School select karein —"}));
