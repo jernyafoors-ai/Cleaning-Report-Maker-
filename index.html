@@ -884,12 +884,13 @@ async function clearPhotoCache(){
   toast(qs.size?"Cache saaf. Pending upload wali photos safe hain.":"Cache saaf. Photos dobara download hongi.");
 }
 const phInflight=new Map(),phFail=new Map();
+const urlD=new Map();
 async function ensureUrl(ph){
   if(ph.url)return ph.url;
   if(urlMem.has(ph.id)){ph.url=urlMem.get(ph.id);return ph.url}
   let p=phInflight.get(ph.id);
   if(!p){p=phLoad(ph).finally(()=>phInflight.delete(ph.id));phInflight.set(ph.id,p)}
-  const u=await p;urlMem.set(ph.id,u);ph.url=u;return u;
+  const u=await p;urlMem.set(ph.id,u);urlD.set(ph.id,ph.d);ph.url=u;return u;
 }
 async function phLoad(ph){
   let c=null;try{c=await lget("photos",ph.id)}catch(e){}
@@ -1197,7 +1198,7 @@ function paintZone(a,s){
   };
   AREAS.forEach((ar,i)=>{
     const ph=sl[i],locked=!ph&&s>0&&!beforeHas(a,i);
-    const sig=[ph?ph.id:"",ph?(ph.proc?"P":ph.pending?"Q":"U"):"-",ph&&ph.url?1:0,ph?ph.r||0:0,locked?1:0,(SW&&ph&&SW.ph===ph)?1:0,adm?1:0].join("|");
+    const sig=[ph?ph.id:"",ph?(ph.proc?"P":ph.pending?"Q":"U"):"-",ph&&ph.url?1:0,ph?ph.r||0:0,locked?1:0,(SW&&ph&&SW.ph===ph)?1:0,adm?1:0,ph&&ph.d||""].join("|");
     if(old[i]&&old[i]._sig===sig){kept.push(old[i]);return}
     if(old[i]&&lazyIO){const ot=old[i].querySelector(".tile");if(ot){ot._lz=null;lazyIO.unobserve(ot)}}
     const w=el("div",{className:"slot"}),t=el("div",{className:"tile"});t.dataset.ar=ar;w._sig=sig;
@@ -1309,6 +1310,7 @@ async function rcScrub(sid){
 }
 async function rcDrop(sid){try{if(rcOk())await ltxm(["acts","meta"],(A,M)=>{const p=AUTH.uid+"|"+sid+"|";A.delete(IDBKeyRange.bound(p,p+"\uffff"));M.delete(AUTH.uid+"|"+sid)});await ldel("kv","school:"+sid)}catch(e){}}
 async function applyActs(d){
+  for(const a of Object.values(d.acts||{}))for(const st of Object.values(a.ph||{}))for(const[pid,v]of Object.entries(st||{}))if(v&&urlD.get(pid)&&urlD.get(pid)!==v.d){urlMem.delete(pid);urlD.delete(pid)}
   let q=[];try{q=(await lall("queue")).filter(x=>x.sid===S.id)}catch(e){}
   acts=Object.entries(d.acts||{}).map(([id,a])=>({id,name:a.name||"",nb:a.name||"",ord:a.ord||0,
     p:SK.map(k=>Object.entries((a.ph&&a.ph[k])||{}).filter(([_,v])=>v).map(([pid,v])=>({id:pid,d:v.d,t:v.t||0,w:v.w||600,h:v.h||600,r:v.r||0,ar:AREAS.includes(v.ar)?v.ar:null,url:urlMem.get(pid)||null})))})).sort((x,y)=>x.ord-y.ord);
@@ -1390,11 +1392,24 @@ function go(v){
   ({dash:loadDash,new:renderNew,photos:renderPhotos,prev:showPrev,setup:()=>{renderSetup();ownBar()},share:renderShare,shares:renderShares,status:renderStatus,dl:renderDl,logos:renderLogos,sys:renderSys,admins:renderAdmins,examples:renderExamples,login:renderLogin}[v]||(()=>{}))();
   updBadge();
 }
+const MIC={school:"M3 21V9l9-6 9 6v12M9 21v-6h6v6",plus:"M12 5v14M5 12h14",check:"M9 11l3 3 8-8M20 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h9",grid:"M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z",book:"M4 5a2 2 0 0 1 2-2h14v16H6a2 2 0 0 0-2 2z",link:"M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1",pulse:"M3 12h4l3-8 4 16 3-8h4",down:"M12 3v12M7 10l5 5 5-5M4 21h16",image:"M4 4h16v16H4zM4 17l5-5 4 4 3-3 4 4",users:"M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8M2 21a7 7 0 0 1 14 0M17 4a4 4 0 0 1 0 7M22 21a7 7 0 0 0-4-6",out:"M15 4h4v16h-4M10 8l-4 4 4 4M6 12h10",sync:"M20 11a8 8 0 0 0-14-5L4 8M4 4v4h4M4 13a8 8 0 0 0 14 5l2-2M20 20v-4h-4",camera:"M4 7h4l2-3h4l2 3h4v13H4zM12 10a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7",eye:"M2 12s4-7 10-7 10 7 10 7-4 7-10 7-10-7-10-7M12 9a3 3 0 1 0 0 6 3 3 0 0 0 0-6",lock:"M6 11h12v10H6zM8 11V7a4 4 0 0 1 8 0v4",gear:"M4 7h10M18 7h2M4 17h4M12 17h8M16 5v4M10 15v4"};
+const MIV={dash:"school",new:"plus",photos:"camera",prev:"eye",share:"link",shares:"link",setup:"gear",examples:"grid",status:"pulse",dl:"down",logos:"image",admins:"users",sys:"gear"};
+function menuLabel(b,t,v){
+  const k=MIV[v]||(/readiness/i.test(t)?"check":/reference|guide/i.test(t)?"book":/sync/i.test(t)?"sync":/logout/i.test(t)?"out":/finger/i.test(t)?"lock":"gear");
+  const ic=el("span",{className:"ic"});ic.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="'+MIC[k]+'"/></svg>';
+  b.append(ic,el("span",{textContent:t.replace(/^[^\p{L}\p{N}]+/u,"")}));
+}
+function menuHead(d,role){
+  const h=el("div",{className:"mhd"}),lg=el("span",{className:"mlg"}),img=document.querySelector("#ld img"),tx=el("span");
+  if(img)lg.append(el("img",{src:img.src,alt:""}));
+  tx.append(el("b",{textContent:"Deep Cleaning Reports"}));if(role)tx.append(el("small",{textContent:role}));
+  h.append(lg,tx);d.append(h);
+}
 function renderMenu(){
   const d=$("#drawer");d.innerHTML="";
-  const mi=(t,v,fn)=>{const b=el("button",{className:"mi",type:"button",textContent:t});if(v&&v===cur)b.setAttribute("aria-current","true");b.onclick=fn||(()=>go(v));d.append(b)};
+  const mi=(t,v,fn)=>{const b=el("button",{className:"mi",type:"button"});menuLabel(b,t,v);if(v&&v===cur)b.setAttribute("aria-current","true");b.onclick=fn||(()=>go(v));d.append(b)};
   const mh=t=>d.append(el("div",{className:"mh",textContent:t}));
-  d.append(el("div",{className:"brand",textContent:"Deep Cleaning Reports"}),el("div",{className:"note",style:"padding:0 12px;margin:0",textContent:ROLE==="admin"?(ISDEV?"Developer":"Admin"):ROLE==="tl"?"Team leader":""}));
+  menuHead(d,ROLE==="admin"?(ISDEV?"Developer":"Admin"):ROLE==="tl"?"Team leader":"");
   if(ROLE==="admin"){
     mh("Schools");mi("🏫  All schools","dash");mi("➕  New school","new");
     if(S){mh(S.name||"School");mi("📷  Photos","photos");mi("👁  Report preview","prev");mi("🔗  Share progress","share");mi("⚙  School setup","setup")}
@@ -3023,6 +3038,81 @@ async function rdDown(sid,src,kind){
   }catch(e){toast("Report nahi bani: "+e.message)}
 }
 </script>
+<style>
+.drawer{background:linear-gradient(180deg,#0c223f,#102f4f)!important;color:#e8eef5;border:0!important;box-shadow:4px 0 24px rgba(12,34,63,.18);scrollbar-width:thin;scrollbar-color:#ffffff33 transparent;padding-left:12px!important;padding-right:12px!important;padding-bottom:calc(70px + env(safe-area-inset-bottom,0px))!important}
+.drawer .mhd{display:flex;gap:12px;align-items:center;padding:12px;margin-bottom:6px;border-radius:16px;background:#ffffff12}
+.drawer .mlg{width:42px;height:42px;flex:none;border-radius:12px;background:#fff;display:grid;place-items:center}.drawer .mlg img{width:30px;height:30px;object-fit:contain}
+.drawer .mhd b{display:block;font-size:15px;color:#fff}.drawer .mhd small{display:inline-block;margin-top:3px;padding:2px 9px;border-radius:99px;background:#c0d32f;color:#0c223f;font-weight:700;font-size:11px}
+.drawer .mh{color:#8fa6c0!important;font-size:11px!important;letter-spacing:.14em;margin:16px 10px 6px!important}
+.drawer .mi{display:flex!important;align-items:center;gap:12px;width:100%;min-height:46px;padding:7px 10px!important;margin:2px 0!important;border:0!important;border-radius:12px!important;background:transparent!important;color:#e8eef5!important;font-size:14.5px;font-weight:500;text-align:start}
+.drawer .mi:hover,.drawer .mi:focus-visible{background:#ffffff1c!important}
+.drawer .mi .ic{width:32px;height:32px;flex:none;border-radius:10px;background:#ffffff14;display:grid;place-items:center;color:#c9d8e8}
+.drawer .mi[aria-current]{background:#fff!important;color:#0c223f!important;font-weight:700;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.drawer .mi[aria-current] .ic{background:#c0d32f;color:#0c223f}
+@media (min-width:1000px){body:not(.out) #devb{background:#173a5e!important;color:#e8eef5!important;border-color:#ffffff30!important}}
+#cr{position:fixed;inset:0;z-index:90;background:#000;display:none;flex-direction:column;color:#fff}#cr.on{display:flex}
+#crs{flex:1;min-height:0;position:relative;touch-action:none;margin:16px}
+#crw{position:absolute;overflow:hidden}#crw img{width:100%;height:100%;display:block;pointer-events:none;user-select:none}
+#crb{position:absolute;box-sizing:border-box;border:2px solid #c0d32f;box-shadow:0 0 0 4000px rgba(0,0,0,.6);cursor:move}
+#crs i{position:absolute;width:34px;height:34px;margin:-17px;border-radius:50%;cursor:pointer}#crs i::after{content:"";position:absolute;inset:8px;border-radius:50%;background:#c0d32f;border:2px solid #fff}
+.crbar{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;padding:10px 10px calc(10px + env(safe-area-inset-bottom,0px))}
+.crbar button{padding:11px 16px;border-radius:12px;border:1px solid #fff5;background:#1b2b40;color:#fff;font-weight:600}.crbar button[aria-pressed="true"],.crbar #crok{background:#c0d32f;color:#0c223f}
+body:has(#cr.on) #toast{z-index:92}
+</style>
+<div id="cr" role="dialog" aria-label="Crop photo"><div id="crs"><div id="crw"><img id="cri" alt=""><div id="crb"></div></div></div>
+<div class="crbar"><button type="button" id="crfit" aria-pressed="true">Box size</button><button type="button" id="crfree" aria-pressed="false">Free crop</button><button type="button" id="crno">Cancel</button><button type="button" id="crok">✓ Crop save</button></div></div>
+<script>
+/* ===== crop for Deep Cleaning photos ===== */
+(()=>{
+const Q=i=>document.getElementById(i),stage=Q("crs"),wrap=Q("crw"),img=Q("cri"),box=Q("crb");
+const hs=[0,1,2,3].map(n=>{const h=document.createElement("i");h.dataset.n=n;stage.append(h);return h});
+let T=null,R={x:0,y:0,w:1,h:1},W=0,H=0,lock=true,asp=4/3,drag=null,busy=false;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+function paint(){Object.assign(box.style,{left:R.x+"px",top:R.y+"px",width:R.w+"px",height:R.h+"px"});
+  hs.forEach((h,n)=>{h.style.left=wrap.offsetLeft+R.x+(n%2?R.w:0)+"px";h.style.top=wrap.offsetTop+R.y+(n>1?R.h:0)+"px"})}
+function layout(){const k=Math.min(stage.clientWidth/img.naturalWidth,stage.clientHeight/img.naturalHeight);W=img.naturalWidth*k;H=img.naturalHeight*k;
+  Object.assign(wrap.style,{width:W+"px",height:H+"px",left:(stage.clientWidth-W)/2+"px",top:(stage.clientHeight-H)/2+"px"});reset()}
+function reset(){let w=W,h=H;if(lock){if(W/H>asp)w=H*asp;else h=W/asp}R={x:(W-w)/2,y:(H-h)/2,w,h};paint()}
+function mode(l){lock=l;Q("crfit").setAttribute("aria-pressed",l);Q("crfree").setAttribute("aria-pressed",!l);reset()}
+stage.onpointerdown=e=>{const n=e.target.dataset.n;if(n===undefined&&e.target!==box)return;e.preventDefault();stage.setPointerCapture(e.pointerId);drag={n:n===undefined?null:+n,x:e.clientX,y:e.clientY,r:{...R}}};
+stage.onpointermove=e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y,o=drag.r;
+  if(drag.n===null)R={...o,x:clamp(o.x+dx,0,W-o.w),y:clamp(o.y+dy,0,H-o.h)};
+  else{const L=!(drag.n%2),U=drag.n<2,ax=L?o.x+o.w:o.x,ay=U?o.y+o.h:o.y,mw=L?ax:W-ax,mh=U?ay:H-ay;
+    let w=clamp(o.w+(L?-dx:dx),40,mw),h=clamp(o.h+(U?-dy:dy),40,mh);
+    if(lock){h=w/asp;if(h>mh){h=mh;w=h*asp}}
+    R={x:L?ax-w:ax,y:U?ay-h:ay,w,h}}
+  paint()};
+stage.onpointerup=stage.onpointercancel=()=>drag=null;
+const close=()=>{Q("cr").classList.remove("on");T=null};
+window.cropOpen=async(a,s,ph)=>{
+  if(ph.pending||ph.proc)return toast("Photo upload hone ke baad crop karein.");
+  try{await ensureUrl(ph);img.src=await rotUrl(ph);await img.decode()}catch(e){return toast("Photo load nahi hui")}
+  asp=4/3;for(const pg of pageList()){if(pg.c||pg.e||pg.a.id!==a.id)continue;for(let r=0;r<3;r++)if(slotAt(pg.a,s,pg.k*3+r)===ph)asp=cellAsp(pg,r,s)}
+  T={a,s,ph};Q("cr").classList.add("on");lock=true;mode(true);layout()};
+addEventListener("resize",()=>{if(T)layout()});
+Q("crfit").onclick=()=>mode(true);Q("crfree").onclick=()=>mode(false);Q("crno").onclick=()=>{if(!busy)close()};
+Q("crok").onclick=async()=>{
+  if(!T||busy)return;const{a,s,ph}=T,k=img.naturalWidth/W,sw=Math.round(R.w*k),sh=Math.round(R.h*k);
+  if(sw<80||sh<80)return toast("Crop bahut chhota hai.");
+  const c=document.createElement("canvas");c.width=sw;c.height=sh;c.getContext("2d").drawImage(img,R.x*k,R.y*k,sw,sh,0,0,sw,sh);
+  const url=c.toDataURL("image/jpeg",.85),btn=Q("crok");busy=true;btn.disabled=true;btn.textContent="⏳ Save ho raha hai…";
+  try{
+    const up=await sc({action:"upload",sid:S.id,school:S.name,name:ph.id+".jpg",data:url.split(",")[1]});
+    if(!up||!up.id)throw new Error("Drive upload nahi hua");
+    const o={d:up.id,w:sw,h:sh,r:0},old=ph.d;
+    try{await quietSave(()=>dbPatchR(`schools/${S.id}/acts/${a.id}/ph/${SK[s]}/${ph.id}`,o))}catch(e){trashLater(up.id);throw e}
+    await phPut(ph.id,url,{w:sw,h:sh,d:up.id});urlMem.set(ph.id,url);urlD.set(ph.id,up.id);
+    const now=acts.find(x=>x.id===a.id),live=now&&now.p[s].find(x=>x.id===ph.id);
+    for(const p of [ph,live])if(p)Object.assign(p,o,{url,vr:null,fc:null,gc:null});
+    if(old)trashLater(old);
+    close();paintZone(a,s);lbShow();toast("Photo crop ho gayi ✓");
+  }catch(e){toast("Crop save nahi hua: "+e.message,8000)}
+  busy=false;btn.disabled=false;btn.textContent="✓ Crop save"};
+Q("lbx").parentNode.insertBefore(Object.assign(document.createElement("button"),{type:"button",textContent:"✂",title:"Crop photo",onclick:()=>{const ph=LB.a.p[LB.s][LB.i];if(ph)cropOpen(LB.a,LB.s,ph)}}),Q("lbdel")).setAttribute("aria-label","Crop photo");
+Q("lbx").parentNode.querySelector('[title="Crop photo"]').className="lbcrop";
+})();
+</script>
+<style>.lbt .lbcrop{min-width:44px;min-height:44px;border-radius:12px;border:0;background:#c0d32f;color:#0c223f;font-size:20px;margin-inline-end:6px}</style>
 <style>
 #devb{position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom,0px));z-index:23;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:16px;padding:6px 11px;font:600 11.5px/1.3 system-ui,sans-serif;box-shadow:0 2px 8px rgba(0,0,0,.25);cursor:pointer}
 main{padding-bottom:64px}
