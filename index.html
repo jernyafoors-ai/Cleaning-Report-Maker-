@@ -3017,7 +3017,7 @@ function rdPrev(sid,d){
     status.textContent=d.areas.filter(a=>d.ph[a.id]).length+" / "+d.areas.length+" photos attached • Live";
     if(now===sig)return;sig=now;pages.innerHTML="";
     const slot=(a,cls)=>{const p=d.ph[a.id];if(!p)return el("div",{className:cls,textContent:a.name+" — photo baaki hai"});
-      const img=el("img",{className:cls,alt:a.name,title:a.name});rdUrl(sid,a.id,p).then(u=>img.src=u).catch(()=>{img.alt=a.name+" — load nahi hui";sig=""});return img};
+      const img=el("img",{className:cls,alt:a.name,title:a.name});rdUrl(sid,a.id,p).then(u=>rdCrop(u,661,cls.includes("cv")?752:492)).then(u=>img.src=u).catch(()=>{img.alt=a.name+" — load nahi hui";sig=""});return img};
     const page=()=>{const x=el("div",{className:"pgr"});pages.append(x);return x};
     const first=page();
     [[d.title,5,"#E36C0A",700],["(Pictures)",2.8,"#E36C0A",700],[d.region,4.6,"#000",700],[d.school,3.8,"#000",400]].forEach(([t,sz,col,w])=>first.append(el("div",{textContent:t,style:`font-size:${sz}cqw;color:${col};font-weight:${w}`})));
@@ -3026,9 +3026,16 @@ function rdPrev(sid,d){
   draw();
   rdTimer=setInterval(async()=>{if(document.hidden)return;_quiet++;try{const n=await dbGetR("schools/"+sid+"/rd");if(n&&n.areas){d=n;draw()}}catch(e){}finally{_quiet--}},15000);
 }
-// fit the whole photo inside the template's photo box: nothing is cut off or stretched
-async function rdCrop(url,w,h){const i=new Image();i.src=url;await i.decode();const c=el("canvas");c.width=1400;c.height=Math.round(1400*h/w);
-  const k=Math.min(c.width/i.width,c.height/i.height),g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(i,(c.width-i.width*k)/2,(c.height-i.height*k)/2,i.width*k,i.height*k);return c.toDataURL("image/jpeg",.85)}
+// always fill the template's photo box. Small shape difference: trim the edges (never more than a quarter).
+// Big difference (e.g. a tall phone photo in a wide box): whole photo in the middle, soft blurred copy behind it.
+async function rdCrop(url,w,h){const i=new Image();i.src=url;await i.decode();const c=el("canvas");c.width=1400;c.height=Math.round(1400*h/w);const g=c.getContext("2d");
+  const put=(x,src,k,W,H)=>x.drawImage(src,(W-src.width*k)/2,(H-src.height*k)/2,src.width*k,src.height*k);
+  const max=Math.max(c.width/i.width,c.height/i.height),min=Math.min(c.width/i.width,c.height/i.height);
+  if(min/max>=.75)put(g,i,max,c.width,c.height);
+  else{const t=el("canvas");t.width=28;t.height=Math.round(28*h/w);put(t.getContext("2d"),i,Math.max(t.width/i.width,t.height/i.height),t.width,t.height);
+    const m=el("canvas");m.width=140;m.height=Math.round(140*h/w);m.getContext("2d").drawImage(t,0,0,m.width,m.height);
+    g.imageSmoothingQuality="high";g.drawImage(m,0,0,c.width,c.height);g.fillStyle="rgba(0,0,0,.18)";g.fillRect(0,0,c.width,c.height);put(g,i,min,c.width,c.height)}
+  return c.toDataURL("image/jpeg",.85)}
 async function rdDown(sid,src,kind){
   const d={...src,ph:{}};
   try{const n=await dbGetR("schools/"+sid+"/rd");Object.assign(d,n,{ph:{}});for(const a of d.areas){const p=n.ph&&n.ph[a.id];if(p)d.ph[a.id]={url:await rdUrl(sid,a.id,p)}}}catch(e){return toast("Photo load nahi hui, internet check karein: "+e.message)}
