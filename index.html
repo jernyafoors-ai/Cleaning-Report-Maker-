@@ -3148,5 +3148,16 @@ main .card{background:color-mix(in srgb,var(--card) 88%,transparent)}
 #rdv .rc{background:color-mix(in srgb,var(--card) 90%,transparent)}
 </style>
 <script>document.documentElement.style.setProperty("--wm",'url("'+DEF_R.url+'")');</script>
+<style>
+/* closed menu must not leave a shadow on the left edge */
+.drawer{box-shadow:none}.drawer.open{box-shadow:4px 0 24px rgba(12,34,63,.3)!important}
+.drawer:not(.open){box-shadow:none!important;visibility:hidden;transition:transform .2s,visibility .2s}
+/* laptop / desktop: every section uses the whole screen width (report pages keep their paper size) */
+@media (min-width:1000px){.wrap{max-width:none!important}main{padding-left:28px!important;padding-right:28px!important}
+#rdv{padding-left:28px!important;padding-right:28px!important}#rdv>*:not(.pgr){max-width:none!important}#rdv>button{margin-left:0!important}
+#rfb>*,#vwv>*{max-width:none}}
+/* long school names must not slide under the link button */
+.wrap .grid>*>b:first-child,.wrap .grid>*>div:first-child{overflow-wrap:anywhere;padding-inline-end:52px}
+</style>
 </body>
 </html>
