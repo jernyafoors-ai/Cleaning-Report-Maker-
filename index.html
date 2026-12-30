@@ -1192,7 +1192,7 @@ function paintZone(a,s){
     else if(loading){t.classList.add("ld");lazyShow(t,()=>lim(()=>ensureUrl(ph)).then(()=>paintZone(a,s)).catch(()=>{t.classList.add("bad");t.title="Photo load nahi hui"}))}
     if(ph.proc)t.classList.add("pr");
     if(busy||loading)t.classList.add("up");
-    if(!ph.proc){const x=el("button",{type:"button",textContent:"×",className:"x"});x.setAttribute("aria-label","Delete photo");arm(x,()=>delPhoto(a,s,ph),"Del?");t.append(x)}
+    if(!ph.proc){const m=el("button",{type:"button",textContent:"⋮",className:"tm"});m.setAttribute("aria-label","Photo options");m.onclick=e=>{e.stopPropagation();tileMenu(m,a,s,ph,t)};t.append(m)}
     if(busy||loading)t.append(el("span",{className:"sp"}));
     else if(ph.url)t.append(el("span",{className:"cd",textContent:"✓",title:tr("Cached photo available")}));
   };
@@ -1209,7 +1209,7 @@ function paintZone(a,s){
       t.classList.add("has");thumb(ph,t,stagesOf(a)[s]+" "+ar);
       if(SW&&SW.a===a&&SW.s===s&&SW.ph===ph)t.classList.add("sel");
       t.onclick=e=>{e.stopPropagation();if(ph.proc)return;if(SW)swapTap(a,s,i,t);else lbOpen(a,s,a.p[s].indexOf(ph))};
-      if(adm&&!ph.proc){const sw=el("button",{type:"button",textContent:"⇄",className:"sw",title:tr("Jagah badlo")});sw.setAttribute("aria-label",tr("Jagah badlo"));sw.onclick=e=>{e.stopPropagation();swapTap(a,s,i,t)};t.append(sw)}
+      if(adm&&!ph.proc)t.dataset.sw=i;
       cam.disabled=gal.disabled=true;
     }else if(locked){
       t.classList.add("lk");t.append(el("span",{textContent:"🔒"}),el("span",{textContent:"Pehle Before "+ar+" lo"}));
@@ -1228,7 +1228,28 @@ function paintZone(a,s){
   z.classList.toggle("full",a.p[s].length>0);z.classList.toggle("max",a.p[s].length>=MAXP);
   if(s===0){paintZone(a,1);paintZone(a,2)}
 }
+/* one ⋮ menu per photo instead of several buttons on top of it */
+let tmEl=null;
+function tmClose(){if(tmEl){tmEl.remove();tmEl=null}}
+function tileMenu(btn,a,s,ph,t){
+  const again=tmEl&&tmEl._b===btn;tmClose();if(again)return;
+  const m=el("div",{className:"tmenu"});m._b=btn;m.setAttribute("role","menu");
+  const item=(text,fn,cls)=>{const b=el("button",{type:"button",textContent:text,className:cls||""});b.onclick=e=>{e.stopPropagation();tmClose();fn()};m.append(b);return b};
+  item("🔍  Zoom karke dekho",()=>lbOpen(a,s,a.p[s].indexOf(ph)));
+  item("✂  Crop",()=>cropOpen(a,s,ph));
+  item("↻  Ghumao (rotate)",()=>setRot(a,s,ph,(rotOf(ph)+90)%360));
+  if(t.dataset.sw!==undefined)item("⇄  Jagah badlo",()=>swapTap(a,s,+t.dataset.sw,t));
+  const del=el("button",{type:"button",textContent:"🗑  Delete",className:"dl"});arm(del,()=>{tmClose();delPhoto(a,s,ph)},"Pakka? Dobara dabayein");m.append(del);
+  m.onclick=e=>e.stopPropagation();document.body.append(m);tmEl=m;
+  const q=btn.getBoundingClientRect(),w=m.offsetWidth,h=m.offsetHeight;
+  m.style.left=Math.max(8,Math.min(q.right-w,innerWidth-w-8))+"px";
+  m.style.top=(q.bottom+h+8>innerHeight?Math.max(8,q.top-h-4):q.bottom+4)+"px";
+}
+document.addEventListener("click",tmClose);
+addEventListener("scroll",tmClose,true);addEventListener("resize",tmClose);
+document.addEventListener("keydown",e=>{if(e.key==="Escape")tmClose()});
 function renderPhotos(){
+  tmClose();
   const root=$("#acts");root.innerHTML="";active=null;SW=null;
   $("#ph-head").textContent="";
   if(!S)return;
@@ -2871,7 +2892,7 @@ if("serviceWorker" in navigator&&location.protocol==="https:"){
 #rdv .rr{display:flex;gap:6px;margin:4px 0}#rdv .rr{flex-wrap:wrap}#rdv button:disabled{opacity:.35;cursor:not-allowed}.rdspin{display:inline-block;width:20px;height:20px;margin-right:8px;vertical-align:middle;border:3px solid var(--line);border-top-color:#0d7c86;border-radius:50%;animation:dcspin .8s linear infinite}#rdv .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
 #rdv .rc{border:1px solid var(--line);border-radius:12px;padding:10px}#rdv .rc img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;margin:6px 0}
 .pgr{margin:12px auto!important;background:#fff;color:#000;max-width:640px!important;aspect-ratio:210/297;box-sizing:border-box;padding:6% 6%;box-shadow:0 2px 14px rgba(0,0,0,.3);text-align:center;font-family:Calibri,Arial,sans-serif;container-type:inline-size;overflow:hidden}
-.pgr div{font-size:3cqw;line-height:1.3}.pgr .ph{width:100%;aspect-ratio:661/492;object-fit:cover;display:flex;align-items:center;justify-content:center;margin-bottom:2%;background:#eee;color:#777}.pgr .cv{aspect-ratio:661/752;margin-top:2%}
+.pgr div{font-size:3cqw;line-height:1.3}.pgr img.ph{background:#fff}.pgr .ph{width:100%;aspect-ratio:661/492;object-fit:contain;display:flex;align-items:center;justify-content:center;margin-bottom:2%;background:#eee;color:#777}.pgr .cv{aspect-ratio:661/752;margin-top:2%}
 </style>
 <div id="rdv"></div>
 <script>
@@ -3005,9 +3026,9 @@ function rdPrev(sid,d){
   draw();
   rdTimer=setInterval(async()=>{if(document.hidden)return;_quiet++;try{const n=await dbGetR("schools/"+sid+"/rd");if(n&&n.areas){d=n;draw()}}catch(e){}finally{_quiet--}},15000);
 }
-// centre-crop to the template's photo box so pictures are never stretched
+// fit the whole photo inside the template's photo box: nothing is cut off or stretched
 async function rdCrop(url,w,h){const i=new Image();i.src=url;await i.decode();const c=el("canvas");c.width=1400;c.height=Math.round(1400*h/w);
-  const k=Math.max(c.width/i.width,c.height/i.height);c.getContext("2d").drawImage(i,(c.width-i.width*k)/2,(c.height-i.height*k)/2,i.width*k,i.height*k);return c.toDataURL("image/jpeg",.85)}
+  const k=Math.min(c.width/i.width,c.height/i.height),g=c.getContext("2d");g.fillStyle="#fff";g.fillRect(0,0,c.width,c.height);g.drawImage(i,(c.width-i.width*k)/2,(c.height-i.height*k)/2,i.width*k,i.height*k);return c.toDataURL("image/jpeg",.85)}
 async function rdDown(sid,src,kind){
   const d={...src,ph:{}};
   try{const n=await dbGetR("schools/"+sid+"/rd");Object.assign(d,n,{ph:{}});for(const a of d.areas){const p=n.ph&&n.ph[a.id];if(p)d.ph[a.id]={url:await rdUrl(sid,a.id,p)}}}catch(e){return toast("Photo load nahi hui, internet check karein: "+e.message)}
@@ -3158,6 +3179,14 @@ main .card{background:color-mix(in srgb,var(--card) 88%,transparent)}
 #rfb>*,#vwv>*{max-width:none}}
 /* long school names must not slide under the link button */
 .wrap .grid>*>b:first-child,.wrap .grid>*>div:first-child{overflow-wrap:anywhere;padding-inline-end:52px}
+</style>
+<style>
+.tile .tm{position:absolute;top:4px;right:4px;width:30px;height:30px;padding:0;border:0;border-radius:50%;background:rgba(12,34,63,.78);color:#fff;font-size:19px;font-weight:800;line-height:30px;cursor:pointer;z-index:2;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+.tile .tm::after{content:"";position:absolute;inset:-6px}
+.slot:has(.tile.has) .sb{visibility:hidden}
+.tmenu{position:fixed;z-index:60;min-width:200px;padding:6px;border-radius:14px;background:#0c223f;box-shadow:0 12px 32px rgba(0,0,0,.4)}
+.tmenu button{display:block;width:100%;min-height:44px;padding:8px 12px;border:0;border-radius:9px;background:transparent;color:#fff;font:600 14.5px system-ui,sans-serif;text-align:start;cursor:pointer}
+.tmenu button:hover,.tmenu button:focus-visible{background:#ffffff1f}.tmenu .dl{color:#ff9d96}.tmenu .dl[data-arm]{background:#b3261e;color:#fff}
 </style>
 </body>
 </html>
