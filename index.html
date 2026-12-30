@@ -30,7 +30,7 @@ button{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 body.out .ham,body.out .drawer,body.out .scrim{display:none!important}
 main{padding:calc(66px + env(safe-area-inset-top,0px)) 12px 40px}
 .wrap{max-width:960px;margin:0 auto}
-@media (min-width:1000px){body{font-size:16px}.drawer{transform:none}.ham{display:none}.top{left:280px;padding-left:20px}.scrim{display:none!important}main{margin-left:280px;padding-left:24px;padding-right:24px}.wrap{max-width:1100px}body.out .top{left:0}body.out main{margin-left:0}}
+@media (min-width:1000px){body{font-size:16px}main{padding-left:24px;padding-right:24px}.wrap{max-width:1100px;margin-left:auto;margin-right:auto}}
 .view{display:none}.view.on{display:block}
 h2{font-size:16px;margin:0 0 10px}
 h3{font-size:14px;margin:14px 0 6px}
@@ -166,7 +166,6 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 @media (prefers-reduced-motion:reduce){.ldb img{animation-duration:2.4s}}
 #bq{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:96;display:none;align-items:center;justify-content:center;padding:20px}#bq.on{display:flex}
 [dir=rtl] .drawer{left:auto;right:0;border-right:0;border-left:1px solid var(--line);transform:translateX(100%)}[dir=rtl] .drawer.open{transform:none}[dir=rtl] .pg{direction:ltr}
-@media (min-width:1000px){[dir=rtl] .drawer{transform:none}[dir=rtl] .top{left:0;right:280px}[dir=rtl] main{margin-left:0;margin-right:280px}[dir=rtl] body.out .top{right:0}[dir=rtl] body.out main{margin-right:0}}
 #ph-head:empty{display:none}
 #pm,#pr{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:97;display:none;align-items:center;justify-content:center;padding:20px}#pm.on,#pr.on{display:flex}
 
@@ -406,7 +405,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 <div id="vwv" aria-label="School progress"></div>
 <div id="vwlb" role="dialog" aria-label="Photo"><div class="t"><span id="vwlc"></span><button type="button" id="vwlx" aria-label="Close">✕</button></div><div class="s"><img id="vwli" alt=""></div><div class="b"><button type="button" id="vwlp" aria-label="Previous">‹</button><button type="button" id="vwln" aria-label="Next">›</button></div></div>
 <div id="toast" role="status"></div>
-<div id="rfv" role="dialog" aria-label="Reference"><div class="rft"><div id="rfc"></div><button id="rfdel" type="button" aria-label="Delete reference" style="display:none">🗑</button><button id="rfx" type="button" aria-label="Close">✕</button></div><div id="rfb"></div></div>
+<div id="rfv" role="dialog" aria-label="Reference"><div class="rft"><button type="button" aria-label="Menu" onclick="document.getElementById('ham').click()">☰</button><div id="rfc"></div><button id="rfdel" type="button" aria-label="Delete reference" style="display:none">🗑</button><button id="rfx" type="button" aria-label="Close">✕</button></div><div id="rfb"></div></div>
 <div id="rfi" role="dialog" aria-label="Reference"><div class="rfib"><h2>Naya: Reference / Examples</h2>
 <div class="rfst"><span class="rfn pu">☰</span><p>Menu ☰ kholo → Reference / Examples dabao.</p></div>
 <div class="rfst"><span class="rfn">📖</span><p>Har kaam ki perfect Before / During / After photos dekho.</p></div>
@@ -1379,7 +1378,7 @@ addEventListener("online",()=>{pump();refresh().catch(()=>{});updBadge()});addEv
 const VIEWS=["login","dash","new","photos","prev","setup","share","shares","status","dl","logos","admins","examples","sys"];
 const TITLES={login:"Login",dash:"All schools",new:"New school",photos:"Photos",prev:"Report preview",setup:"School setup",share:"Share progress",shares:"Shared links",status:"Live status",dl:"Download access",logos:"Logos",admins:"Admins",examples:"Guide examples",sys:"Connection & Account"};
 function closeMenu(){$("#drawer").classList.remove("open");$("#scrim").classList.remove("show");if(bTemp==="more"){bTemp=null;renderBnav()}}
-$("#ham").onclick=()=>{$("#drawer").classList.add("open");$("#scrim").classList.add("show")};$("#scrim").onclick=closeMenu;
+$("#ham").onclick=()=>{renderMenu();$("#drawer").classList.add("open");$("#scrim").classList.add("show")};$("#scrim").onclick=closeMenu;
 function go(v){
   if(!ROLE)v="login";
   if(ROLE==="tl"&&v!=="share")v="photos";
@@ -1408,7 +1407,9 @@ function menuHead(d,role){
 }
 function renderMenu(){
   const d=$("#drawer");d.innerHTML="";
-  const mi=(t,v,fn)=>{const b=el("button",{className:"mi",type:"button"});menuLabel(b,t,v);if(v&&v===cur)b.setAttribute("aria-current","true");b.onclick=fn||(()=>go(v));d.append(b)};
+  const mi=(t,v,fn)=>{const b=el("button",{className:"mi",type:"button"});menuLabel(b,t,v);const on=id=>!!document.getElementById(id)?.classList.contains("on");
+    if(on("rfv")?/reference/i.test(t):on("rdv")?/readiness/i.test(t):v&&v===cur)b.setAttribute("aria-current","true");
+    b.onclick=()=>{closeMenu();if(fn!==syncNow){$("#rfv").classList.remove("on");document.body.style.overflow="";RFDET=RFLIB=false;rdClose()}fn?fn():go(v)};d.append(b)};
   const mh=t=>d.append(el("div",{className:"mh",textContent:t}));
   menuHead(d,ROLE==="admin"?(ISDEV?"Developer":"Admin"):ROLE==="tl"?"Team leader":"");
   if(ROLE==="admin"){
@@ -2866,12 +2867,11 @@ if("serviceWorker" in navigator&&location.protocol==="https:"){
 <style>
 #rdv{position:fixed;inset:0;z-index:25;display:none;overflow:auto;background:var(--card);color:var(--ink);padding:12px 12px 80px}#rdv.on{display:block}
 #rdv>*{max-width:1100px;margin:8px auto;display:block}#rdv input,#rdv select{width:100%;box-sizing:border-box}
-#rdv>button{width:fit-content;margin-left:max(0px,calc(50% - 550px))}
+#rdv>button{display:inline-block;width:fit-content;margin-left:max(0px,calc(50% - 550px))}
 #rdv .rr{display:flex;gap:6px;margin:4px 0}#rdv .rr{flex-wrap:wrap}#rdv button:disabled{opacity:.35;cursor:not-allowed}.rdspin{display:inline-block;width:20px;height:20px;margin-right:8px;vertical-align:middle;border:3px solid var(--line);border-top-color:#0d7c86;border-radius:50%;animation:dcspin .8s linear infinite}#rdv .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
 #rdv .rc{border:1px solid var(--line);border-radius:12px;padding:10px}#rdv .rc img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:8px;margin:6px 0}
 .pgr{margin:12px auto!important;background:#fff;color:#000;max-width:640px!important;aspect-ratio:210/297;box-sizing:border-box;padding:6% 6%;box-shadow:0 2px 14px rgba(0,0,0,.3);text-align:center;font-family:Calibri,Arial,sans-serif;container-type:inline-size;overflow:hidden}
 .pgr div{font-size:3cqw;line-height:1.3}.pgr .ph{width:100%;aspect-ratio:661/492;object-fit:cover;display:flex;align-items:center;justify-content:center;margin-bottom:2%;background:#eee;color:#777}.pgr .cv{aspect-ratio:661/752;margin-top:2%}
-@media (min-width:1000px){body:not(.out) #rdv{left:280px;padding-left:24px;padding-right:24px}[dir=rtl] body:not(.out) #rdv{left:0;right:280px}}
 </style>
 <div id="rdv"></div>
 <script>
@@ -2882,7 +2882,7 @@ function rdBtn(t,fn,c){const b=el("button",{type:"button",className:c||"ghost",t
 let rdTimer=null;
 function rdClose(){clearInterval(rdTimer);rdBox().classList.remove("on")}
 {const g0=go;go=x=>{rdClose();g0(x)}}
-function rdHead(t){clearInterval(rdTimer);const v=rdBox();v.scrollTop=0;v.innerHTML="";v.classList.add("on");v.append(rdBtn("← Back",()=>ROLE==="admin"&&t!=="Readiness Report"?rdOpen():rdClose()),el("h3",{textContent:t}));return v}
+function rdHead(t){clearInterval(rdTimer);const v=rdBox();v.scrollTop=0;v.innerHTML="";v.classList.add("on");v.append(rdBtn("☰ Menu",()=>$("#ham").click()),rdBtn("← Back",()=>ROLE==="admin"&&t!=="Readiness Report"?rdOpen():rdClose()),el("h3",{textContent:t}));return v}
 async function rdOpen(){
   if(ROLE==="tl")return rdShow(S.id);
   const v=rdHead("Readiness Report"),n=el("p",{textContent:"Schools load ho rahe hain…"});v.append(n);
@@ -3121,7 +3121,7 @@ main{padding-bottom:64px}
 body:has(#vwv.on) #devb{z-index:61;bottom:calc(10px + env(safe-area-inset-bottom,0px))!important}
 body:has(#vwv.on) #toast{z-index:62}
 #vwv.on{padding-bottom:70px}
-@media (min-width:1000px){body:not(.out) #devb{z-index:31}body:not(.out) .drawer{padding-bottom:60px}}
+.scrim{z-index:85}.drawer{z-index:86}body:has(.drawer.open) #devb{z-index:87}
 #devm{position:fixed;inset:0;z-index:98;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.55)}#devm.on{display:flex}
 #devm div{background:var(--card);color:var(--ink);border-radius:16px;padding:20px;max-width:340px;width:100%;text-align:center;overflow-wrap:anywhere}
 #devm a{display:block;margin:8px 0;padding:10px;border:1px solid var(--line);border-radius:10px;color:inherit;text-decoration:none}
@@ -3132,5 +3132,21 @@ body:has(#vwv.on) #toast{z-index:62}
 <a href="mailto:Asifsk8013@gmail.com">✉ Asifsk8013@gmail.com</a><a href="tel:+971559808434">📞 +971 55 980 8434</a>
 <button type="button" class="ghost" id="devx">Close</button></div></div>
 <script>(()=>{const m=document.getElementById("devm");document.getElementById("devb").onclick=()=>m.classList.add("on");m.onclick=e=>{if(e.target===m||e.target.id==="devx")m.classList.remove("on")}})();</script>
+<style>
+/* white-and-navy look with a faint EFS logo behind every screen */
+:root,:root[data-theme="light"]{--bg:#e9eef5;--card:#fff;--line:#c9d5e3;--acc:#0c223f;--accink:#fff;--hl:#e1e9f5;--nb:#0c223f;--np:#1d4470;--wmo:.09}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0a1628;--card:#13233c;--line:#2c456b;--acc:#c0d32f;--accink:#0c223f;--hl:#1c3355;--nb:#102f4f;--wmo:.07}}
+html{background:var(--bg)}body{background:transparent!important}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:var(--wm) center 56%/min(86vw,660px) no-repeat;opacity:var(--wmo)}
+.top{background:linear-gradient(90deg,#0c223f,#102f4f)!important;border-bottom:0!important;color:#fff}
+.top *:not(option){color:#fff!important}
+@media (max-width:500px){.top select{max-width:104px!important;text-overflow:ellipsis}.tbt{font-size:15px}.top{gap:5px!important}}
+#bnav,#bnav *{color:#dce8f7}
+.top select{background:#ffffff1a!important;color:#fff!important;border-color:#ffffff40!important}.top select option{color:#16262a;background:#fff}
+main .card{background:color-mix(in srgb,var(--card) 88%,transparent)}
+#rdv,#rfv{background:linear-gradient(color-mix(in srgb,var(--bg) 91%,transparent),color-mix(in srgb,var(--bg) 91%,transparent)),var(--wm) center/min(86vw,660px) no-repeat,var(--bg)!important}
+#rdv .rc{background:color-mix(in srgb,var(--card) 90%,transparent)}
+</style>
+<script>document.documentElement.style.setProperty("--wm",'url("'+DEF_R.url+'")');</script>
 </body>
 </html>
