@@ -356,7 +356,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 </section>
 
 <section class="view" id="v-prev">
-  <div class="tools"><button class="go" id="dl">Word (.docx)</button><button class="go alt" id="dlp">PDF</button><button type="button" class="ghost" id="dlc">📄 Client PDF (bina logo)</button>
+  <div class="tools"><button class="go" id="dl">Word (.docx)</button><button class="go alt" id="dlp">PDF</button>
     <select id="pv_pf" aria-label="Photo style"><option value="rot">Auto-rotate (best)</option><option value="fit">Poori photo (white gap)</option><option value="fill">Cell bharo (cut)</option></select>
     <span class="note" id="pv-state" style="margin:0"></span></div>
   <p class="note" id="swhint" style="display:none">Admin: photo dabao, phir usi column ki dusri photo dabao. Dono ki jagah badal jayegi.</p>
@@ -2831,6 +2831,7 @@ function vwRender(){
   head.append(meta);
   const bar=el("div",{className:"vwbar"},el("i",{style:"width:"+pct+"%"}));
   head.append(bar,el("div",{className:"vwsum"},el("span",{textContent:"Photos "+done+" / "+total+" ("+pct+"%)"}),el("span",{textContent:"Activities complete "+full+" / "+VW.acts.length})));
+  head.append(clientPdfButton());
   body.append(head);
   if(!VW.acts.length)body.append(el("p",{className:"note",textContent:"Is school me abhi koi activity nahi hai."}));
   VW.acts.forEach((a,ai)=>{
@@ -3202,21 +3203,20 @@ main .card{background:color-mix(in srgb,var(--card) 88%,transparent)}
 <script>
 /* ===== client copy: school name, dates and Before / During / After photos only ===== */
 (()=>{
-const btn=document.getElementById("dlc");
-async function build(){
+async function build(info,acts){
   if(!window.jspdf)await new Promise((ok,no)=>document.head.append(el("script",{src:"https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",onload:ok,onerror:no})));
-  const school=(S.name||"School").trim(),list=acts.map(a=>{const c=[0,1,2].map(n=>slots(a.p[n]));
+  const school=(info.name||"School").trim(),list=acts.map(a=>{const c=[0,1,2].map(n=>slots(a.p[n]));
     const rows=[];for(let i=0;i<Math.max(...c.map(x=>x.length));i++){const row=c.map(x=>x[i]||null);if(row.some(Boolean))rows.push(row)}return{a,rows}}).filter(x=>x.rows.length);
   if(!list.length)return toast("Abhi koi photo nahi hai.");
   // dates from School setup; if empty, from the first and last photo
-  let date=dateLine();
-  if(!S.d1&&!S.d2){const t=list.flatMap(x=>x.rows.flat()).filter(Boolean).map(ph=>ph.t).filter(v=>v>1e12),f=v=>new Date(v).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
+  let date=vwDates(info);date=date&&"Date: "+date;
+  if(!date){const t=list.flatMap(x=>x.rows.flat()).filter(Boolean).map(ph=>ph.t).filter(v=>v>1e12),f=v=>new Date(v).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
     date=t.length?"Date: "+f(Math.min(...t))+" To "+f(Math.max(...t)):""}
   const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"}),W=61.3,H=58,X=[10,74.35,138.7],NAVY="#0c223f";
   // text goes through a canvas so Arabic names print correctly
   const text=(t,y,h,color,x=10,w=190,bold=true)=>{const c=el("canvas");c.width=Math.round(w*10);c.height=Math.round(h*10);const g=c.getContext("2d");g.font=(bold?"700 ":"400 ")+Math.round(h*7)+"px Arial";g.fillStyle=color;g.textAlign="center";g.textBaseline="middle";g.fillText(t,c.width/2,c.height/2,c.width-10);doc.addImage(c.toDataURL("image/png"),"PNG",x,y,w,h)};
   const head=()=>{text(school,8,10,NAVY);text(date,18,6,"#555",10,190,false);doc.setDrawColor(12,34,63);doc.setLineWidth(.6);doc.line(10,26,200,26);return 30};
-  const cols=(a,y)=>{doc.setFillColor(12,34,63);doc.rect(10,y,190,8,"F");text(a.name,y+.5,7,"#fff");y+=9;stagesOf(a).forEach((n,i)=>{doc.setFillColor(225,233,245);doc.rect(X[i],y,W,7,"F");text(n,y+.5,6,NAVY,X[i],W)});return y+9};
+  const cols=(a,y)=>{doc.setFillColor(12,34,63);doc.rect(10,y,190,8,"F");text(nameOf(a),y+.5,7,"#fff");y+=9;stagesOf(a).forEach((n,i)=>{doc.setFillColor(225,233,245);doc.rect(X[i],y,W,7,"F");text(n,y+.5,6,NAVY,X[i],W)});return y+9};
   const photo=async ph=>{await ensureUrl(ph);const im=new Image();im.src=await rotUrl(ph);await im.decode();const c=el("canvas");c.width=700;c.height=Math.round(700*H/W);c.getContext("2d").drawImage(im,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.8)};
   let y=head();
   for(const{a,rows}of list){
@@ -3230,9 +3230,13 @@ async function build(){
   const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(9);doc.setTextColor(120);doc.text("Page "+i+" of "+n,105,293,{align:"center"})}
   doc.save(school.replace(/[^\p{L}\p{N}]+/gu,"_")+"_Photos.pdf");
 }
-// same download permission as the official Word / PDF buttons
-btn.onclick=async()=>{if(!await dlGate())return;btn.disabled=true;const old=btn.textContent;btn.textContent="⏳ Ban raha hai…";
-  try{await build()}catch(e){toast("Client PDF nahi bani: "+(e.message||"photo load nahi hui"),8000)}btn.disabled=false;btn.textContent=old};
+// button on the School progress page (share link / progress code)
+let busy=false;
+window.clientPdfButton=()=>{const b=el("button",{type:"button",className:"go",textContent:busy?"⏳ PDF ban raha hai…":"⬇ Photos PDF download",disabled:busy,style:"margin-top:12px"});
+  b.onclick=async()=>{if(busy||!VW)return;busy=true;b.disabled=true;b.textContent="⏳ PDF ban raha hai…";
+    try{await build(VW.d,VW.acts)}catch(e){toast("PDF nahi bani: "+(e.message||"photo load nahi hui"),8000)}
+    busy=false;document.querySelectorAll("#vwv .vwhead button").forEach(x=>{x.disabled=false;x.textContent="⬇ Photos PDF download"})};
+  return b};
 })();
 </script>
 </body>
