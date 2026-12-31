@@ -356,7 +356,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,.zone:focus-visibl
 </section>
 
 <section class="view" id="v-prev">
-  <div class="tools"><button class="go" id="dl">Word (.docx)</button><button class="go alt" id="dlp">PDF</button>
+  <div class="tools"><button class="go" id="dl">Word (.docx)</button><button class="go alt" id="dlp">PDF</button><button type="button" class="ghost" id="dlc">📄 Client PDF (bina logo)</button>
     <select id="pv_pf" aria-label="Photo style"><option value="rot">Auto-rotate (best)</option><option value="fit">Poori photo (white gap)</option><option value="fill">Cell bharo (cut)</option></select>
     <span class="note" id="pv-state" style="margin:0"></span></div>
   <p class="note" id="swhint" style="display:none">Admin: photo dabao, phir usi column ki dusri photo dabao. Dono ki jagah badal jayegi.</p>
@@ -1177,7 +1177,7 @@ function mkZone(a,s){
   z.addEventListener("click",setA);z.addEventListener("focus",setA);
   ["dragenter","dragover"].forEach(ev=>z.addEventListener(ev,e=>{e.preventDefault();z.classList.add("over")}));
   z.addEventListener("dragleave",e=>{if(!z.contains(e.relatedTarget))z.classList.remove("over")});
-  z.addEventListener("drop",e=>{e.preventDefault();z.classList.remove("over");setA();const f=[...e.dataTransfer.files];if(!f.length)return toast("Ye photo file ki tarah nahi mili. Pehle save karo, phir drag karo.");addFiles(a,s,f)});
+  z.addEventListener("drop",e=>{e.preventDefault();z.classList.remove("over");setA();dropFiles(e.dataTransfer).then(f=>f.length?addFiles(a,s,f):toast(DROPMSG,9000))});z._paste=f=>addFiles(a,s,f);
   (a.z=a.z||[])[s]=z;paintZone(a,s);return z;
 }
 function paintZone(a,s){
@@ -1257,11 +1257,21 @@ function renderPhotos(){
   acts.forEach(a=>{const row=el("div",{className:"row"});a.z=[];STAGES.forEach((_,s)=>row.append(mkZone(a,s)));root.append(el("section",{className:"card"},el("h2",{textContent:nameOf(a)}),row))});
   try{refDecorate()}catch(e){}
 }
-document.addEventListener("paste",e=>{
-  if(cur!=="photos")return;const f=[...(e.clipboardData&&e.clipboardData.files||[])];if(!f.length)return;
-  if(!active)return toast("Pehle kisi Before / During / After box par tap karo.");addFiles(active.a,active.s,f);
-});
 ["dragover","drop"].forEach(ev=>window.addEventListener(ev,e=>e.preventDefault()));
+const DROPMSG="Drag se photo nahi mili. WhatsApp me photo par right-click → Copy image, phir yahan box par mouse rakh kar Ctrl+V dabayein.";
+// some sites drag the picture as a list item or an embedded image instead of a file
+async function dropFiles(dt){
+  let f=[...dt.files];if(f.length)return f;
+  f=[...(dt.items||[])].filter(i=>i.kind==="file").map(i=>i.getAsFile()).filter(Boolean);if(f.length)return f;
+  const src=(dt.getData("text/html").match(/<img[^>]+src="(data:image\/[^"]+)"/i)||[])[1]||(dt.getData("text/uri-list").startsWith("data:image/")?dt.getData("text/uri-list"):"");
+  if(!src)return[];
+  try{const b=await(await fetch(src)).blob();return[new File([b],"photo.jpg",{type:b.type})]}catch(e){return[]}
+}
+// Ctrl+V: the copied picture goes into the box under the mouse pointer
+document.addEventListener("paste",e=>{const f=[...(e.clipboardData?.files||[])].filter(f=>f.type.startsWith("image/"));if(!f.length)return;
+  e.preventDefault();const box=[...document.querySelectorAll(":hover")].reverse().find(n=>n._paste);
+  const full=["rdv","rfv"].some(i=>document.getElementById(i)?.classList.contains("on"));
+  box?box._paste(f):cur==="photos"&&active&&!full?addFiles(active.a,active.s,f):toast("Mouse ko us box par rakhein jahan photo lagani hai, phir Ctrl+V dabayein.",6000)});
 
 /* ================= school load / sync ================= */
 /* ---- Stage 3: user + school isolated report cache (IndexedDB stores "acts" + "meta").
@@ -3001,9 +3011,10 @@ function rdPhotos(sid,d){
     c.ondragleave=e=>{if(!c.contains(e.relatedTarget))hl(false)};
     c.ondrop=e=>{e.preventDefault();e.stopPropagation();hl(false);
       if(btns[0].disabled||d.ph[a.id])return toast("Photo pehle se lagi hai. Pehle Delete karein.");
-      const f=[...e.dataTransfer.files].find(f=>f.type.startsWith("image/"));
-      if(!f)return toast("Photo file nahi mili. Pehle photo save karein, phir drag karein.",6000);
-      run("⏳ Photo upload ho rahi hai…",()=>rdUpload(sid,d,a,f),"Photo save ✓","Photo save nahi hui: ")};grid.append(c);show()});
+      dropFiles(e.dataTransfer).then(l=>{const f=l.find(f=>f.type.startsWith("image/"));
+      if(!f)return toast(DROPMSG,9000);
+      run("⏳ Photo upload ho rahi hai…",()=>rdUpload(sid,d,a,f),"Photo save ✓","Photo save nahi hui: ")})};
+    c._paste=l=>{if(btns[0].disabled||d.ph[a.id])return toast("Photo pehle se lagi hai. Pehle Delete karein.");run("⏳ Photo upload ho rahi hai…",()=>rdUpload(sid,d,a,l[0]),"Photo save ✓","Photo save nahi hui: ")};grid.append(c);show()});
 }
 function rdPrev(sid,d){
   const v=rdHead("Readiness Report — Live preview");
@@ -3188,5 +3199,41 @@ main .card{background:color-mix(in srgb,var(--card) 88%,transparent)}
 .tmenu button{display:block;width:100%;min-height:44px;padding:8px 12px;border:0;border-radius:9px;background:transparent;color:#fff;font:600 14.5px system-ui,sans-serif;text-align:start;cursor:pointer}
 .tmenu button:hover,.tmenu button:focus-visible{background:#ffffff1f}.tmenu .dl{color:#ff9d96}.tmenu .dl[data-arm]{background:#b3261e;color:#fff}
 </style>
+<script>
+/* ===== client copy: school name, dates and Before / During / After photos only ===== */
+(()=>{
+const btn=document.getElementById("dlc");
+async function build(){
+  if(!window.jspdf)await new Promise((ok,no)=>document.head.append(el("script",{src:"https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js",onload:ok,onerror:no})));
+  const school=(S.name||"School").trim(),list=acts.map(a=>{const c=[0,1,2].map(n=>slots(a.p[n]));
+    const rows=[];for(let i=0;i<Math.max(...c.map(x=>x.length));i++){const row=c.map(x=>x[i]||null);if(row.some(Boolean))rows.push(row)}return{a,rows}}).filter(x=>x.rows.length);
+  if(!list.length)return toast("Abhi koi photo nahi hai.");
+  // dates from School setup; if empty, from the first and last photo
+  let date=dateLine();
+  if(!S.d1&&!S.d2){const t=list.flatMap(x=>x.rows.flat()).filter(Boolean).map(ph=>ph.t).filter(v=>v>1e12),f=v=>new Date(v).toLocaleDateString("en-GB",{day:"numeric",month:"short",year:"numeric"});
+    date=t.length?"Date: "+f(Math.min(...t))+" To "+f(Math.max(...t)):""}
+  const doc=new window.jspdf.jsPDF({unit:"mm",format:"a4"}),W=61.3,H=58,X=[10,74.35,138.7],NAVY="#0c223f";
+  // text goes through a canvas so Arabic names print correctly
+  const text=(t,y,h,color,x=10,w=190,bold=true)=>{const c=el("canvas");c.width=Math.round(w*10);c.height=Math.round(h*10);const g=c.getContext("2d");g.font=(bold?"700 ":"400 ")+Math.round(h*7)+"px Arial";g.fillStyle=color;g.textAlign="center";g.textBaseline="middle";g.fillText(t,c.width/2,c.height/2,c.width-10);doc.addImage(c.toDataURL("image/png"),"PNG",x,y,w,h)};
+  const head=()=>{text(school,8,10,NAVY);text(date,18,6,"#555",10,190,false);doc.setDrawColor(12,34,63);doc.setLineWidth(.6);doc.line(10,26,200,26);return 30};
+  const cols=(a,y)=>{doc.setFillColor(12,34,63);doc.rect(10,y,190,8,"F");text(a.name,y+.5,7,"#fff");y+=9;stagesOf(a).forEach((n,i)=>{doc.setFillColor(225,233,245);doc.rect(X[i],y,W,7,"F");text(n,y+.5,6,NAVY,X[i],W)});return y+9};
+  const photo=async ph=>{await ensureUrl(ph);const im=new Image();im.src=await rotUrl(ph);await im.decode();const c=el("canvas");c.width=700;c.height=Math.round(700*H/W);c.getContext("2d").drawImage(im,0,0,c.width,c.height);return c.toDataURL("image/jpeg",.8)};
+  let y=head();
+  for(const{a,rows}of list){
+    if(y+18+H>287){doc.addPage();y=head()}
+    y=cols(a,y);
+    for(const row of rows){
+      if(y+H>287){doc.addPage();y=cols(a,head())}
+      for(let i=0;i<3;i++){if(row[i])doc.addImage(await photo(row[i]),"JPEG",X[i],y,W,H);doc.setDrawColor(190);doc.setLineWidth(.2);doc.rect(X[i],y,W,H)}
+      y+=H+3}
+    y+=4}
+  const n=doc.getNumberOfPages();for(let i=1;i<=n;i++){doc.setPage(i);doc.setFontSize(9);doc.setTextColor(120);doc.text("Page "+i+" of "+n,105,293,{align:"center"})}
+  doc.save(school.replace(/[^\p{L}\p{N}]+/gu,"_")+"_Photos.pdf");
+}
+// same download permission as the official Word / PDF buttons
+btn.onclick=async()=>{if(!await dlGate())return;btn.disabled=true;const old=btn.textContent;btn.textContent="⏳ Ban raha hai…";
+  try{await build()}catch(e){toast("Client PDF nahi bani: "+(e.message||"photo load nahi hui"),8000)}btn.disabled=false;btn.textContent=old};
+})();
+</script>
 </body>
 </html>
